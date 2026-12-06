@@ -12,7 +12,7 @@ export default function DocViewerModal({ file, onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs animate-in fade-in duration-200"
             onClick={handleBackdropClick}
         >
             <div className="bg-[#1E1F20] w-[90%] max-w-4xl h-[80%] rounded-xl border border-gray-700 shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
@@ -45,7 +45,7 @@ export default function DocViewerModal({ file, onClose }) {
                             <img src={file.url || file.content} alt={file.name} className="max-w-full max-h-full object-contain" />
                         </div>
                     ) : (
-                        <pre className="p-4 font-mono text-xs md:text-sm text-gray-300 whitespace-pre-wrap break-words">
+                        <pre className="p-4 font-mono text-xs md:text-sm text-gray-300 whitespace-pre-wrap wrap-break-word">
                             {file.content}
                         </pre>
                     )}

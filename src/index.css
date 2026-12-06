@@ -1,6 +1,54 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --color-brand-dark: oklch(0.12 0.025 264);
+  --color-brand-card: oklch(0.17 0.025 264);
+  --color-brand-cyan: oklch(0.75 0.14 216);
+  --color-brand-text: oklch(0.96 0.01 264);
+  --color-brand-textSecondary: oklch(0.76 0.025 264);
+  --color-brand-border: oklch(0.25 0.025 264);
+  --color-brand-input: oklch(0.2 0.025 264);
+  --color-brand-hover: oklch(0.22 0.025 264);
+
+  --color-gray-50: oklch(0.98 0.01 264);
+  --color-gray-100: oklch(0.96 0.015 264);
+  --color-gray-200: oklch(0.88 0.02 264);
+  --color-gray-300: oklch(0.8 0.025 264);
+  --color-gray-400: oklch(0.7 0.03 264);
+  --color-gray-500: oklch(0.6 0.035 264);
+  --color-gray-600: oklch(0.5 0.035 264);
+  --color-gray-700: oklch(0.4 0.035 264);
+  --color-gray-800: oklch(0.3 0.03 264);
+  --color-gray-900: oklch(0.2 0.025 264);
+  --color-gray-950: oklch(0.14 0.025 264);
+
+  --color-cost-cheap: oklch(0.75 0.15 145);
+  --color-cost-moderate: oklch(0.7 0.12 250);
+  --color-cost-elevated: oklch(0.75 0.15 85);
+  --color-cost-expensive: oklch(0.7 0.16 50);
+  --color-cost-extreme: oklch(0.65 0.2 25);
+}
+
+/* Tailwind 4 changed these preflight defaults; the v3 values keep the panel's look. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 html,
 body {

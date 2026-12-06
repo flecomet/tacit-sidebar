@@ -374,10 +374,10 @@ describe('ModelPicker price filter', () => {
     });
 
     it.each([
-        ['active key', () => act(() => useChatStore.getState().setActiveApiKey('openrouter', 'k2'))],
-        ['active endpoint', () => act(() => useChatStore.setState(s => ({
+        ['active key', () => act(() => { useChatStore.getState().setActiveApiKey('openrouter', 'k2'); })],
+        ['active endpoint', () => act(() => { useChatStore.setState(s => ({
             apiKeys: { ...s.apiKeys, openrouter: s.apiKeys.openrouter.map(k => k.id === 'k1' ? { ...k, baseUrl: 'https://openrouter.ai/api/v1' } : k) },
-        })))],
+        })); })],
         ['provider', (rerender) => {
             rerender(<ModelPicker providerMode="cloud" activeProvider="openai" />);
             rerender(<ModelPicker providerMode="cloud" activeProvider="openrouter" />);

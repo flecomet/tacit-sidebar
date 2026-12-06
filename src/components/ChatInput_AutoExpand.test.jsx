@@ -93,7 +93,8 @@ describe('ChatInput AutoExpand', () => {
     it('should adjust height on resize events', () => {
         // Mock ResizeObserver
         let resizeCallback;
-        const resizeObserverMock = vi.fn((callback) => {
+        // A regular function: Vitest 4+ mocks built from arrow functions cannot be called with new.
+        const resizeObserverMock = vi.fn(function (callback) {
             resizeCallback = callback;
             return {
                 observe: vi.fn(),

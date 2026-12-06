@@ -24,13 +24,7 @@ export const isOpenRouterEuEndpoint = (baseUrl) => {
     }
 };
 
-/**
- * Compute the request fields that web search adds for OpenRouter.
- *
- * @returns {{ fields: Object, webSearchUnavailable: boolean }}
- *   fields: `plugins` and `max_tokens` to merge into the payload (empty when web search is off or unavailable).
- *   webSearchUnavailable: true when web search was requested but the endpoint cannot run it.
- */
+// Returns the `plugins` and `max_tokens` fields to merge, and whether the endpoint cannot run the requested search.
 export const getOpenRouterWebFields = ({ provider, baseUrl, webSearch, maxOutputTokens }) => {
     if (provider !== 'openrouter' || !webSearch) {
         return { fields: {}, webSearchUnavailable: false };
@@ -53,4 +47,10 @@ export const getOpenRouterWebFields = ({ provider, baseUrl, webSearch, maxOutput
         },
         webSearchUnavailable: false
     };
+};
+
+// OpenRouter returns images only when the request lists them in `modalities`; null means send nothing.
+export const getOpenRouterModalities = ({ provider, outputModalities }) => {
+    if (provider !== 'openrouter' || !Array.isArray(outputModalities) || !outputModalities.includes('image')) return null;
+    return outputModalities.includes('text') ? ['image', 'text'] : ['image'];
 };

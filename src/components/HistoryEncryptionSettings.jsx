@@ -4,7 +4,7 @@ const percent = (progress) => Math.max(0, Math.min(99, Math.floor((Number.isFini
 
 export default function HistoryEncryptionSettings({ phase = 'disabled', enabled = phase !== 'disabled', progress = 0, lastError, busy = false, error, onEnable, onResume, onPause }) {
     const working = ['preparing', 'migrating', 'finalizing'].includes(phase);
-    const button = 'w-full py-1.5 rounded text-xs font-bold border border-brand-cyan/50 text-brand-cyan bg-brand-input hover:bg-brand-cyan/20 transition-colors disabled:opacity-50';
+    const button = 'w-full py-1.5 rounded-sm text-xs font-bold border border-brand-cyan/50 text-brand-cyan bg-brand-input hover:bg-brand-cyan/20 transition-colors disabled:opacity-50';
 
     return (
         <section id="history-encryption" aria-labelledby="history-encryption-title" className="mt-4 border-t border-brand-border pt-4 space-y-2">

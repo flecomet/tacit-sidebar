@@ -9,7 +9,7 @@ const manifestPath = '.public-export.json';
 const rootFiles = new Set([
     '.gitignore', 'README.md', 'CHANGELOG.md', 'LICENSE',
     'package.json', 'package-lock.json', 'postcss.config.js',
-    'tailwind.config.js', 'vite.config.js', 'vitest.config.js',
+    'tailwind.config.js', 'vite.config.js', 'vitest.config.js', 'playwright.config.mjs',
     '.github/dependabot.yml', '.github/workflows/ci.yml',
     '.github/workflows/model-catalog.yml', '.github/workflows/security.yml',
     'docs/history-encryption-verification.md', 'docs/public-export.md',
@@ -19,7 +19,7 @@ function selected(path) {
     if (posix.normalize(path) !== path || path.startsWith('/') || path.startsWith('../')) return false;
     if (path.split('/').some(part => part.endsWith('.local') || part === '.env' || part.startsWith('.env.') || ['.git', 'node_modules', 'dist'].includes(part))) return false;
     if (/\.(pem|key|p12|pfx|zip)$/i.test(path)) return false;
-    return rootFiles.has(path) || /^(src|public|assets|scripts)\//.test(path);
+    return rootFiles.has(path) || /^(src|public|assets|scripts|e2e)\//.test(path);
 }
 
 function git(repo, args, options = {}) {

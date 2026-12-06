@@ -490,7 +490,7 @@ describe('App Integration', () => {
         expect(chatCalls()[0][1].headers.Authorization).toBe('Bearer eu-key');
         await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
 
-        act(() => useChatStore.getState().setActiveApiKey('openrouter', 'k2'));
+        act(() => { useChatStore.getState().setActiveApiKey('openrouter', 'k2'); });
         await send('two');
         await waitFor(() => expect(chatCalls()).toHaveLength(2));
         expect(chatCalls()[1][0]).toBe('https://openrouter.ai/api/v1/chat/completions');
@@ -530,7 +530,7 @@ describe('App OpenRouter catalogue', () => {
         await waitFor(() => expect(fetchModels).toHaveBeenCalledTimes(1));
         expect(fetchModels).toHaveBeenLastCalledWith('https://eu.openrouter.ai/api/v1', 'openrouter', 'eu-key');
 
-        act(() => useChatStore.getState().setActiveApiKey('openrouter', 'k2'));
+        act(() => { useChatStore.getState().setActiveApiKey('openrouter', 'k2'); });
         await waitFor(() => expect(fetchModels).toHaveBeenCalledTimes(2));
         expect(fetchModels).toHaveBeenLastCalledWith('', 'openrouter', 'global-key');
         expect(screen.getByText(MSG.loading)).toBeDefined();
@@ -615,6 +615,44 @@ describe('App OpenRouter catalogue', () => {
         expect(screen.queryByText(MSG.loading)).toBeNull();
     });
 
+    it('blocks sending while an attachment is being read, then sends it with the message', async () => {
+        render(<App />);
+        await waitFor(() => expect(useChatStore.getState().availableModels).toEqual([PAID]));
+        const reading = deferred();
+        fileProcessor.processFile.mockReturnValueOnce(reading.promise);
+        fireEvent.change(screen.getByTitle('Attach file').querySelector('input'), { target: { files: [new File(['%PDF'], 'paper.pdf')] } });
+        typeDraft('Summarise this');
+        expect(sendButton().disabled).toBe(true);
+        fireEvent.keyDown(draftBox(), { key: 'Enter' });
+        await act(async () => { });
+        expect(useChatStore.getState().messages).toEqual([]);
+        expect(draftBox().value).toBe('Summarise this');
+        expect(chatCalls()).toHaveLength(0);
+
+        await act(async () => { reading.resolve({ name: 'paper.pdf', type: 'text', content: 'PDF text' }); });
+        await screen.findByText('paper.pdf');
+        await waitFor(() => expect(sendButton().disabled).toBe(false));
+        fireEvent.click(sendButton());
+        await waitFor(() => expect(useChatStore.getState().messages[0]?.files).toEqual([
+            { name: 'paper.pdf', type: 'text', content: 'PDF text' },
+        ]));
+    });
+
+    it('re-enables sending when reading an attachment fails', async () => {
+        render(<App />);
+        await waitFor(() => expect(useChatStore.getState().availableModels).toEqual([PAID]));
+        const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => { });
+        const reading = deferred();
+        fileProcessor.processFile.mockReturnValueOnce(reading.promise);
+        fireEvent.change(screen.getByTitle('Attach file').querySelector('input'), { target: { files: [new File(['x'], 'broken.pdf')] } });
+        typeDraft('Hello');
+        expect(sendButton().disabled).toBe(true);
+        await act(async () => { reading.reject(new Error('Invalid PDF')); });
+        await waitFor(() => expect(sendButton().disabled).toBe(false));
+        expect(alertSpy).toHaveBeenCalled();
+        alertSpy.mockRestore();
+    });
+
     it('refreshes the catalogue without the cache and without resending a message', async () => {
         render(<App />);
         await waitFor(() => expect(useChatStore.getState().availableModels).toEqual([PAID]));
@@ -637,7 +675,7 @@ describe('App OpenRouter catalogue', () => {
         expect(fetchModels).toHaveBeenCalledTimes(1);
         expect(useChatStore.getState().model).toBe(PAID.id);
 
-        act(() => useChatStore.getState().setLocalBaseUrl('http://localhost:1234/v1'));
+        act(() => { useChatStore.getState().setLocalBaseUrl('http://localhost:1234/v1'); });
         await act(async () => { });
 
         expect(fetchModels).toHaveBeenCalledTimes(1);

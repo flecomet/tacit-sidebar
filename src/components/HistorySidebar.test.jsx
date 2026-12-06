@@ -50,6 +50,31 @@ describe('HistorySidebar', () => {
         });
     });
 
+    describe('Keyboard', () => {
+        it('closes on Escape', () => {
+            const onClose = vi.fn();
+            render(<HistorySidebar isOpen={true} onClose={onClose} />);
+            fireEvent.keyDown(document, { key: 'Escape' });
+            expect(onClose).toHaveBeenCalledTimes(1);
+        });
+
+        it('closes on Escape while the search box has focus', () => {
+            const onClose = vi.fn();
+            render(<HistorySidebar isOpen={true} onClose={onClose} />);
+            const searchInput = screen.getByPlaceholderText(/search/i);
+            searchInput.focus();
+            fireEvent.keyDown(searchInput, { key: 'Escape' });
+            expect(onClose).toHaveBeenCalledTimes(1);
+        });
+
+        it('ignores Escape while closed', () => {
+            const onClose = vi.fn();
+            render(<HistorySidebar isOpen={false} onClose={onClose} />);
+            fireEvent.keyDown(document, { key: 'Escape' });
+            expect(onClose).not.toHaveBeenCalled();
+        });
+    });
+
     describe('Search Functionality', () => {
         it('renders search input when sidebar is open', () => {
             render(<HistorySidebar isOpen={true} onClose={() => { }} />);

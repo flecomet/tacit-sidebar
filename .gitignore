@@ -6,3 +6,5 @@ dist
 .env.*
 .agent
 *.zip
+test-results
+playwright-report

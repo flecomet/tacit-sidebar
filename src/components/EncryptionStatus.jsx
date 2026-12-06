@@ -34,7 +34,7 @@ export default function EncryptionStatus({ phase = 'disabled', progress = 0, las
             onClick={onClick}
             aria-label={label}
             title={`${label}. Open settings.`}
-            className="group relative shrink-0 rounded-full flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-cyan hover:bg-white/10"
+            className="group relative shrink-0 rounded-full flex items-center justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-cyan hover:bg-white/10"
             style={{ width: 24, height: 24 }}
         >
             <span
@@ -44,17 +44,17 @@ export default function EncryptionStatus({ phase = 'disabled', progress = 0, las
                 aria-valuemax={measurable ? 100 : undefined}
                 aria-valuenow={measurable ? value : undefined}
                 aria-valuetext={measurable ? label : undefined}
-                className={`absolute flex transition-opacity duration-[250ms] motion-reduce:transition-none ${complete ? 'opacity-0' : 'opacity-100'}`}
+                className={`absolute flex transition-opacity duration-250 motion-reduce:transition-none ${complete ? 'opacity-0' : 'opacity-100'}`}
                 aria-hidden={complete || phase === 'disabled' ? true : undefined}
             >
                 <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
                     <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-600" />
-                    <circle data-encryption-arc cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - value} transform="rotate(-90 10 10)" className="text-brand-cyan transition-[stroke-dashoffset] duration-[250ms] motion-reduce:transition-none" />
+                    <circle data-encryption-arc cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - value} transform="rotate(-90 10 10)" className="text-brand-cyan transition-[stroke-dashoffset] duration-250 motion-reduce:transition-none" />
                 </svg>
             </span>
-            {complete && <ShieldCheck size={20} aria-hidden="true" className={`text-brand-cyan transition-opacity duration-[250ms] motion-reduce:transition-none motion-reduce:opacity-100 ${shieldVisible ? 'opacity-100' : 'opacity-0'}`} />}
+            {complete && <ShieldCheck size={20} aria-hidden="true" className={`text-brand-cyan transition-opacity duration-250 motion-reduce:transition-none motion-reduce:opacity-100 ${shieldVisible ? 'opacity-100' : 'opacity-0'}`} />}
             {phase === 'error' && <span aria-hidden="true" className="absolute -right-0.5 -top-1 text-xs font-bold text-amber-400">!</span>}
-            <span role="tooltip" className="pointer-events-none absolute right-0 top-full z-50 mt-2 w-56 rounded border border-brand-border bg-brand-card p-2 text-left text-xs text-gray-200 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">{label}</span>
+            <span role="tooltip" className="pointer-events-none absolute right-0 top-full z-50 mt-2 w-56 rounded-sm border border-brand-border bg-brand-card p-2 text-left text-xs text-gray-200 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">{label}</span>
         </button>
     );
 }

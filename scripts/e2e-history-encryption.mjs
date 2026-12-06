@@ -122,7 +122,7 @@ try {
     await page.getByLabel('Settings').click();
     await page.getByRole('button', { name: 'Enable history encryption' }).click();
     await page.getByLabel('Close Settings').click();
-    let indicator = page.locator('button[aria-label*="history" i]').first();
+    let indicator = page.locator('button[aria-label*="history" i]:not([aria-label="Chat history"])').first();
     await indicator.waitFor({ timeout: 10000 });
 
     // Interact while the migration runs: send a message and time the reply.
@@ -152,7 +152,7 @@ try {
         await page.setViewportSize({ width: 360, height: 800 });
         await page.goto(panelUrl);
         await page.getByLabel('Settings').waitFor();
-        indicator = page.locator('button[aria-label*="history" i]').first();
+        indicator = page.locator('button[aria-label*="history" i]:not([aria-label="Chat history"])').first();
     }
 
     // Wait for the verified shield.

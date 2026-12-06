@@ -47,7 +47,9 @@ All four workloads reached completion. The combined run including the 100 MiB si
 
 ## Remaining limits
 
-The initial legacy import still reads and parses the old history as one value. It can briefly interrupt the panel and requires transient memory proportional to history size. The measurements do not establish a duration guarantee or a bound for larger histories.
+The initial legacy import still reads the old history from one settings value. It can briefly interrupt the panel and requires transient memory proportional to history size. The measurements do not establish a duration guarantee or a bound for larger histories.
+
+Note 2026-12-06: since `f1e29ee`, the worker parses and stages the legacy value one conversation at a time and yields to the event loop between conversations. With `node scripts/benchmark-history-migration.mjs --sizes=100 --prepare-only --realistic` on Node 26.12, the longest event-loop stall during preparation of a 108.3 MiB history fell from 136 ms to 31 ms, and peak heap from 495 to 457 MiB. In Chromium 159 on the same day, 3,600 conversations of 102.1 MiB passed 13 of 13 checks before and after the change. The maximum initial panel task was 231 ms before and 233 ms after, peak extension renderer memory 2,469 and 2,712 MiB, and completion 431 and 424 s. The panel pause is therefore not caused by the worker's parse.
 
 Truncating an unconverted conversation can understate displayed progress until finalization, because removed source bytes are not credited to the progress numerator. This deferred display issue does not bypass verification or restore deleted messages.
 
@@ -64,4 +66,5 @@ Build before running the browser script. Do not replace `dist` while a browser r
 - `node scripts/benchmark-history-migration.mjs --sizes=small,10,single,images`
 - `node scripts/e2e-history-encryption.mjs --sessions=150 --stop-at=conversion --close-panel --restart-browser --two-panels --artifacts=/tmp/upchat-history-ui`
 - `node scripts/e2e-history-encryption.mjs --sessions=3600`
+- `node scripts/benchmark-history-migration.mjs --sizes=100 --prepare-only --realistic`
 - `node scripts/e2e-history-encryption.mjs --sessions=2500 --two-panels --trace=/tmp/upchat-history-trace.json`

@@ -1,6 +1,5 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { resolve } from 'path';
 
 export default defineConfig({
     plugins: [react()],
@@ -8,8 +7,12 @@ export default defineConfig({
         globals: true,
         environment: 'jsdom',
         setupFiles: './src/test/setupTests.js',
+        // Playwright specs run through playwright.config.mjs.
+        exclude: [...configDefaults.exclude, 'e2e/**'],
+        // Node 25+ defines its own localStorage global, which hides the jsdom one.
+        execArgv: ['--no-experimental-webstorage'],
         alias: {
-            '@': resolve(__dirname, './src'),
+            '@': import.meta.dirname + '/src',
         },
     },
 });

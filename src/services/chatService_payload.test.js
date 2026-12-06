@@ -77,8 +77,42 @@ describe('chatService Payload Formatting', () => {
             messages: messages
         });
 
-        const call = global.fetch.mock.calls[0]; // Assuming it's the first call in this test run? 
-        // Note: vitest doesn't reset mocks automatically between tests unless we configure it.
-        // It's safer to check the last call or clear mocks.
+        // Mocks are not reset between tests here, so later tests read the last fetch call.
+    });
+
+    it('asks OpenRouter for image output when the model generates images', async () => {
+        global.fetch.mockResolvedValue({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ choices: [{ message: { content: 'Here' } }] }))
+        });
+        await chatService.sendMessage({
+            provider: 'openrouter',
+            baseUrl: 'https://openrouter.ai/api/v1',
+            apiKey: 'k',
+            model: 'google/gemini-3.1-flash-image',
+            messages: [{ role: 'user', content: 'Draw a circle' }],
+            options: { modelOutputModalities: ['image', 'text'] }
+        });
+        const payload = JSON.parse(global.fetch.mock.calls.at(-1)[1].body);
+        expect(payload.modalities).toEqual(['image', 'text']);
+        expect(payload).not.toHaveProperty('modelOutputModalities');
+    });
+
+    it('sends no modalities field for a text model', async () => {
+        global.fetch.mockResolvedValue({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ choices: [{ message: { content: 'Hi' } }] }))
+        });
+        await chatService.sendMessage({
+            provider: 'openrouter',
+            baseUrl: 'https://openrouter.ai/api/v1',
+            apiKey: 'k',
+            model: 'openai/gpt-5-nano',
+            messages: [{ role: 'user', content: 'Hi' }],
+            options: { modelOutputModalities: ['text'] }
+        });
+        const payload = JSON.parse(global.fetch.mock.calls.at(-1)[1].body);
+        expect(payload).not.toHaveProperty('modalities');
+        expect(payload).not.toHaveProperty('modelOutputModalities');
     });
 });

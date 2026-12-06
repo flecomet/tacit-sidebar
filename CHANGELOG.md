@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Extension name** - The extension is now named "Tacit – Private AI Sidebar for Local & Cloud Models" (previously "Tacit: Privacy-First AI Sidebar (OpenRouter, Local, OpenAI, Claude, Gemini)")
 - **Model catalog refresh** - The model catalog refresh workflow now runs every 8 hours instead of weekly on Mondays
 
+### Fixed
+
+- **Attachments sent too early** - Send stays disabled while an attached file or page is being read, so a message sent during that time no longer goes out without it
+
+### Dependencies
+
+- React 18 to 19, Vite 6 to 8 with `@vitejs/plugin-react` 6, Vitest 3 to 5, jsdom 25 to 31, Tailwind CSS 3 to 4, Zustand 4 to 5, lucide-react 0.577 to 1.88, pdfjs-dist 4.5 to 6.5
+- Tailwind CSS 4 is configured in `src/index.css` through `@tailwindcss/postcss`; `tailwind.config.js`, `src/theme/colors.js` and autoprefixer are removed
+- `npm audit` reports 0 vulnerabilities
+
 ## [1.2.2] - 2026-10-06
 
 ### Added

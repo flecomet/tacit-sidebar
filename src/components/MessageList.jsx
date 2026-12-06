@@ -66,7 +66,7 @@ const TextSkeletonLoader = () => (
     <div className="flex justify-start" aria-label="Thinking...">
         <div
             data-testid="skeleton-loader"
-            className="px-4 py-3 rounded-2xl rounded-tl-none ml-2 shadow-sm min-w-[200px] border border-brand-border overflow-hidden"
+            className="px-4 py-3 rounded-2xl rounded-tl-none ml-2 shadow-xs min-w-[200px] border border-brand-border overflow-hidden"
             style={{ background: 'oklch(0.18 0.025 264)' }}
         >
             <span className="sr-only">Thinking...</span>
@@ -85,7 +85,7 @@ const ImageSkeletonLoader = () => (
     <div className="flex justify-start" aria-label="Generating image...">
         <div
             data-testid="skeleton-loader"
-            className="rounded-2xl rounded-tl-none ml-2 shadow-sm border border-brand-border overflow-hidden"
+            className="rounded-2xl rounded-tl-none ml-2 shadow-xs border border-brand-border overflow-hidden"
             style={{ background: 'oklch(0.18 0.025 264)' }}
         >
             <span className="sr-only">Generating image...</span>
@@ -166,7 +166,7 @@ export default function MessageList({ messages, isLoading, isImageModel = false,
                 const isEditing = editingMessage === i;
 
                 return (
-                    <div key={i} className={`group flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-300`}>
+                    <div key={i} data-message-role={m.role} className={`group flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-300`}>
 
                         {/* Copy, Save, Edit Buttons for User (Left side) */}
                         {m.role === 'user' && (
@@ -195,7 +195,7 @@ export default function MessageList({ messages, isLoading, isImageModel = false,
                         )}
 
                         <div
-                            className={`max-w-[88%] p-3.5 rounded-2xl text-[15px] leading-relaxed shadow-sm transition-all duration-200 ${m.role === 'user'
+                            className={`max-w-[88%] p-3.5 rounded-2xl text-[15px] leading-relaxed shadow-xs transition-all duration-200 ${m.role === 'user'
                                 ? 'bg-brand-cyan/10 text-white border border-brand-cyan/20 rounded-tr-none' // User bubble
                                 : m.role === 'assistant'
                                     ? 'bg-brand-card text-gray-200 border border-brand-border rounded-tl-none' // Assistant bubble
@@ -208,7 +208,7 @@ export default function MessageList({ messages, isLoading, isImageModel = false,
                                     <textarea
                                         value={editContent}
                                         onChange={(e) => setEditContent(e.target.value)}
-                                        className="w-full p-2 bg-brand-input text-white border border-brand-border rounded-lg resize-none focus:outline-none focus:border-brand-cyan/50"
+                                        className="w-full p-2 bg-brand-input text-white border border-brand-border rounded-lg resize-none focus:outline-hidden focus:border-brand-cyan/50"
                                         rows={4}
                                         autoFocus
                                     />
@@ -250,7 +250,7 @@ export default function MessageList({ messages, isLoading, isImageModel = false,
                                         </div>
                                     )}
 
-                                    <div className="prose prose-invert prose-sm max-w-none break-words prose-p:leading-relaxed prose-pre:bg-black/40 prose-pre:border prose-pre:border-brand-border">
+                                    <div className="prose prose-invert prose-sm max-w-none wrap-break-word prose-p:leading-relaxed prose-pre:bg-black/40 prose-pre:border prose-pre:border-brand-border">
                                         <ReactMarkdown
                                             remarkPlugins={[remarkGfm]}
                                             rehypePlugins={[
@@ -278,12 +278,12 @@ export default function MessageList({ messages, isLoading, isImageModel = false,
                                                     const match = /language-(\w+)/.exec(className || '')
                                                     return !inline && match ? (
                                                         <div className="my-3 border border-brand-border rounded-lg bg-black/40 overflow-hidden relative group/code shadow-inner">
-                                                            <div className="absolute top-2 right-2 z-10 opacity-0 group-hover/code:opacity-100 transition-opacity flex items-center gap-2 bg-brand-card/90 backdrop-blur-md border border-brand-border/50 rounded-md p-0.5 shadow-sm">
+                                                            <div className="absolute top-2 right-2 z-10 opacity-0 group-hover/code:opacity-100 transition-opacity flex items-center gap-2 bg-brand-card/90 backdrop-blur-md border border-brand-border/50 rounded-md p-0.5 shadow-xs">
                                                                 <div className="text-[10px] uppercase text-gray-500 font-bold px-1.5 select-none">
                                                                     {match[1]}
                                                                 </div>
-                                                                <div className="w-[1px] h-3 bg-brand-border/50"></div>
-                                                                <CopyButton text={String(children).replace(/\n$/, '')} label="Copy code" className="!p-1" />
+                                                                <div className="w-px h-3 bg-brand-border/50"></div>
+                                                                <CopyButton text={String(children).replace(/\n$/, '')} label="Copy code" className="p-1!" />
                                                             </div>
                                                             <div className="overflow-x-auto p-3 pt-4">
                                                                 <code className={`${className} block min-w-max`} {...props}>
@@ -292,7 +292,7 @@ export default function MessageList({ messages, isLoading, isImageModel = false,
                                                             </div>
                                                         </div>
                                                     ) : (
-                                                        <code className="bg-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono text-brand-cyan/90" {...props}>
+                                                        <code className="bg-white/10 rounded-sm px-1.5 py-0.5 text-[11px] font-mono text-brand-cyan/90" {...props}>
                                                             {children}
                                                         </code>
                                                     )
@@ -324,7 +324,7 @@ export default function MessageList({ messages, isLoading, isImageModel = false,
                                                         {att.type === 'image' ? <ImageIcon size={14} className="text-brand-cyan" /> : <FileText size={14} className="text-gray-500" />}
                                                         <span className="truncate max-w-[150px]">{att.name || `Image ${idx + 1}`}</span>
                                                     </div>
-                                                    <div className="h-3 w-[1px] bg-white/10 mx-1"></div>
+                                                    <div className="h-3 w-px bg-white/10 mx-1"></div>
                                                     <a
                                                         href={att.url || att.content}
                                                         download={att.name || `generated_${idx}.png`}

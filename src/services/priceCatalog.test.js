@@ -33,6 +33,12 @@ describe('loadPriceCatalog', () => {
 
     it('times out after 5 s and retries on the next call', async () => {
         vi.useFakeTimers();
+        // jsdom's AbortSignal.timeout runs on its own timer, which fake timers do not advance.
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+            const controller = new AbortController();
+            setTimeout(() => controller.abort(), ms);
+            return controller.signal;
+        });
         try {
             fetch.mockImplementationOnce((url, { signal }) => new Promise((_, reject) => {
                 signal.addEventListener('abort', () => reject(new Error('aborted')));
@@ -41,11 +47,13 @@ describe('loadPriceCatalog', () => {
             const assertion = expect(pending).rejects.toThrow('aborted');
             await vi.advanceTimersByTimeAsync(5001);
             await assertion;
+            expect(AbortSignal.timeout).toHaveBeenCalledWith(5000);
             fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ data: [] }) });
             await expect(loadPriceCatalog(1)).resolves.toBeInstanceOf(Map);
             expect(fetch).toHaveBeenCalledTimes(2);
         } finally {
             vi.useRealTimers();
+            vi.restoreAllMocks();
         }
     });
 

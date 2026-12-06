@@ -37,7 +37,7 @@ const toggle = (list, value) => list.includes(value) ? list.filter(v => v !== va
 
 const Chip = ({ active, onClick, title, ariaLabel, children }) => (
     <button type="button" onMouseDown={keepFocus} onClick={onClick} aria-pressed={!!active} title={title} aria-label={ariaLabel}
-        className={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap ${active ? 'border-brand-cyan bg-brand-cyan/10 text-brand-cyan' : 'border-brand-border text-gray-400 hover:text-gray-200'}`}>
+        className={`px-1.5 py-0.5 rounded-sm border text-[10px] whitespace-nowrap ${active ? 'border-brand-cyan bg-brand-cyan/10 text-brand-cyan' : 'border-brand-border text-gray-400 hover:text-gray-200'}`}>
         {children}
     </button>
 );
@@ -256,7 +256,7 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
                 </div>
             )}
 
-            <div className="flex items-center gap-1 mb-1 p-1 bg-brand-input border border-brand-border rounded text-xs focus-within:ring-1 focus-within:ring-brand-cyan focus-within:border-brand-cyan transition-all">
+            <div className="flex items-center gap-1 mb-1 p-1 bg-brand-input border border-brand-border rounded-sm text-xs focus-within:ring-1 focus-within:ring-brand-cyan focus-within:border-brand-cyan transition-all">
                 {/* Favorite Toggle for Current Model */}
                 <button
                     onMouseDown={(e) => e.preventDefault()}
@@ -281,7 +281,7 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
                         e.target.select();
                     }}
                     onBlur={handleBlur}
-                    className="flex-1 bg-transparent outline-none min-w-0 text-gray-200 placeholder-gray-500 text-xs"
+                    className="flex-1 bg-transparent outline-hidden min-w-0 text-gray-200 placeholder-gray-500 text-xs"
                     placeholder="Search model..."
                     onKeyDown={handleInputKeyDown}
                 />
@@ -300,13 +300,13 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
 
             {/* Tooltip for Active Model */}
             {!isDropdownOpen && isModelListHovered && activeModel && (
-                <div className="absolute bottom-full left-0 mb-2 px-2 py-1 bg-black/90 text-white text-xs rounded border border-brand-border whitespace-nowrap z-50 pointer-events-none shadow-xl">
+                <div className="absolute bottom-full left-0 mb-2 px-2 py-1 bg-black/90 text-white text-xs rounded-sm border border-brand-border whitespace-nowrap z-50 pointer-events-none shadow-xl">
                     {activeModel.name || activeModel.id}
                 </div>
             )}
 
             {isDropdownOpen && (
-                <div style={{ left: popoverBox.left, width: popoverBox.width }} className="absolute bottom-full mb-1 max-h-96 bg-brand-card border border-brand-border rounded shadow-lg flex flex-col overflow-hidden">
+                <div style={{ left: popoverBox.left, width: popoverBox.width }} className="absolute bottom-full mb-1 max-h-96 bg-brand-card border border-brand-border rounded-sm shadow-lg flex flex-col overflow-hidden">
                     <div className="shrink-0 p-2 space-y-1.5 border-b border-brand-border">
                         {keys.length > 1 && (
                             <div className="flex items-center gap-1 flex-wrap" data-testid="key-switch">
@@ -389,7 +389,7 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
                         <div className="p-3 text-gray-500 text-xs text-center space-y-1">
                             <p className={isOpenRouter ? '' : 'italic'}>{listNotice}</p>
                             {listNotice === MESSAGES.failed && catalogError && (
-                                <p className="text-[10px] break-words">{catalogError}</p>
+                                <p className="text-[10px] wrap-break-word">{catalogError}</p>
                             )}
                             <div className="flex justify-center flex-wrap gap-x-2">{noticeActions(listNotice)}</div>
                         </div>

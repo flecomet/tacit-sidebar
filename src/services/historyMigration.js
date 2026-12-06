@@ -2,6 +2,7 @@ import { encryptRecord, decryptRecord, generateHistoryKey } from './historyCrypt
 import { serializeSession, serializeMessage, splitHistoryValue } from './historySerialization';
 import { authId, createHistoryReader, storeOf } from './historyReader';
 import { disabledHistoryStatus } from './historyStatus';
+import { scanLegacyHistory } from './legacyHistory';
 
 export const migrationBudget = { maxChunkBytes: 256 * 1024, targetWorkMs: 10, minPauseMs: 150, maxConcurrentJobs: 1, maxWakeDurationMs: 2000 };
 export const HISTORY_ENABLED_KEY = 'tacit-history-enabled';
@@ -23,18 +24,6 @@ const errorText = error => (error instanceof Error ? error.message : String(erro
 const sizeOf = units => units.reduce((sum, unit) => sum + unit.bytes.byteLength, 0);
 const titleFrom = content => content.slice(0, 30).replace(/\n/g, ' ') + (content.length > 30 ? '...' : '');
 const failure = (code, message) => Object.assign(new Error(message), { code });
-
-// The legacy blob stores each session once and the active messages a second time at the root.
-function legacySessions(value) {
-    const parsed = typeof value === 'string' ? JSON.parse(value) : value;
-    const state = parsed?.state || {};
-    const sessions = [...(state.sessions || [])];
-    const owned = state.currentSessionId ? sessions.some(session => session.id === state.currentSessionId) : sessions.length > 0;
-    if (state.messages?.length && !owned) {
-        sessions.push({ id: state.currentSessionId || 'legacy-orphan', title: 'Restored Chat', model: state.model, messages: state.messages });
-    }
-    return sessions.map(session => ({ ...session, messages: session.messages || [] }));
-}
 
 // Only counters are kept: the snapshot sits in the plaintext index and must not reveal titles.
 const fingerprint = session => ({ count: session.messages.length, updatedAt: session.updatedAt ?? null });
@@ -107,11 +96,28 @@ export function createHistoryOwner({
         const started = now();
         // A repeated preparation starts from the legacy blob again, so earlier staging cannot leave stale units.
         await repository.clearStagedUnits();
-        const sessions = legacySessions(await storage.get(LEGACY_STORAGE_KEY));
-        const units = sessions.flatMap(serializeSession);
-        const next = { ...disabledHistoryStatus, phase: 'preparing', totalBytes: sizeOf(units), preparationMs: now() - started };
-        await repository.setMetadata('source-snapshot', Object.fromEntries(sessions.map(session => [session.id, fingerprint(session)])));
-        await stage(units, next);
+        // Conversations are serialized and staged as they are read, so the whole history is never held twice.
+        const snapshot = {};
+        let totalBytes = 0;
+        let batch = [];
+        let batchBytes = 0;
+        await scanLegacyHistory(await storage.get(LEGACY_STORAGE_KEY), {
+            onSession: async session => {
+                snapshot[session.id] = fingerprint(session);
+                const units = serializeSession(session);
+                const bytes = sizeOf(units);
+                batch.push(...units);
+                batchBytes += bytes;
+                totalBytes += bytes;
+                if (batchBytes < STAGING_BATCH_BYTES) return;
+                await repository.putStagedUnits(batch);
+                batch = [];
+                batchBytes = 0;
+            },
+        });
+        const next = { ...disabledHistoryStatus, phase: 'preparing', totalBytes, preparationMs: now() - started };
+        await repository.setMetadata('source-snapshot', snapshot);
+        await repository.putStagedUnits(batch, next);
         broadcast({ type: 'history.status.changed', status: next });
         return next;
     }
@@ -122,23 +128,24 @@ export function createHistoryOwner({
         if (current.enabled) { await storage.set(HISTORY_ENABLED_KEY, true); return current; }
         if (current.phase !== 'preparing') throw new Error('History encryption was not prepared');
         const snapshot = (await repository.getMetadata('source-snapshot')) || {};
-        const sessions = legacySessions(await storage.get(LEGACY_STORAGE_KEY));
         let totalBytes = current.totalBytes;
         const changed = [];
-        const seen = new Set();
-        for (const session of sessions) {
-            seen.add(session.id);
-            if (sameFingerprint(snapshot[session.id], fingerprint(session)) || await repository.getTombstone(session.id)) continue;
-            const units = serializeSession(session);
-            const known = new Set(units.map(unit => unit.id));
-            const previous = await repository.getStagedUnits(session.id);
-            await repository.deleteStagedUnits(previous.filter(unit => !known.has(unit.id)).map(unit => unit.id));
-            totalBytes += sizeOf(units) - sizeOf(previous);
-            changed.push(...units);
-        }
-        for (const id of Object.keys(snapshot).filter(sessionId => !seen.has(sessionId))) await repository.deleteConversation(id);
+        const watermark = {};
+        await scanLegacyHistory(await storage.get(LEGACY_STORAGE_KEY), {
+            onSession: async session => {
+                watermark[session.id] = fingerprint(session);
+                if (sameFingerprint(snapshot[session.id], fingerprint(session)) || await repository.getTombstone(session.id)) return;
+                const units = serializeSession(session);
+                const known = new Set(units.map(unit => unit.id));
+                const previous = await repository.getStagedUnits(session.id);
+                await repository.deleteStagedUnits(previous.filter(unit => !known.has(unit.id)).map(unit => unit.id));
+                totalBytes += sizeOf(units) - sizeOf(previous);
+                changed.push(...units);
+            },
+        });
+        for (const id of Object.keys(snapshot).filter(sessionId => !(sessionId in watermark))) await repository.deleteConversation(id);
         const next = { ...current, phase: 'migrating', enabled: true, totalBytes, verifiedBytes: 0, progress: 0, lastError: null };
-        await repository.setMetadata('legacy-watermark', Object.fromEntries(sessions.map(session => [session.id, fingerprint(session)])));
+        await repository.setMetadata('legacy-watermark', watermark);
         await stage(changed, next);
         await repository.setMetadata('source-snapshot', null);
         await storage.set(HISTORY_ENABLED_KEY, true);
@@ -308,11 +315,12 @@ export function createHistoryOwner({
         return `legacy-adoption:${Array.from(new Uint8Array(signed), byte => byte.toString(16).padStart(2, '0')).join('')}`;
     }
 
+    // Returns the value without history once every newer legacy append is saved.
     async function reconcileLegacyAppends(legacy) {
         const watermark = (await repository.getMetadata('legacy-watermark')) || {};
         let changed = false;
-        for (const session of legacySessions(legacy)) {
-            if (await repository.getTombstone(session.id)) continue;
+        const result = await scanLegacyHistory(legacy, { onSession: async session => {
+            if (await repository.getTombstone(session.id)) return;
             const previous = watermark[session.id] || { count: 0, updatedAt: null };
             const next = fingerprint(session);
             if (next.count <= previous.count) {
@@ -326,7 +334,7 @@ export function createHistoryOwner({
                     await repository.setMetadata('legacy-watermark', watermark);
                     throw failure('HISTORY_LEGACY_CONFLICT', 'An older panel changed existing history. An encrypted recovered copy is available in the conversation list. Review it, then resume encryption.');
                 }
-                continue;
+                return;
             }
             let current = await reader.decodeConversation(session.id);
             if (!current) {
@@ -342,19 +350,16 @@ export function createHistoryOwner({
             }
             watermark[session.id] = next;
             changed = true;
-        }
+        } });
         if (changed) await repository.setMetadata('legacy-watermark', watermark);
+        return result;
     }
 
     async function cleanLegacySettingsInternal() {
         // Settings writers share this lock, so cleanup cannot overwrite a newer value between get and set.
         await withSettingsLock(async () => {
-            const legacy = await storage.get(LEGACY_STORAGE_KEY);
-            const parsed = typeof legacy === 'string' ? JSON.parse(legacy) : legacy;
-            if (parsed?.state && ('sessions' in parsed.state || 'messages' in parsed.state)) {
-                await reconcileLegacyAppends(legacy);
-                await storage.set(LEGACY_STORAGE_KEY, stripLegacyHistory(legacy));
-            }
+            const { hasHistory, stripped } = await reconcileLegacyAppends(await storage.get(LEGACY_STORAGE_KEY));
+            if (hasHistory) await storage.set(LEGACY_STORAGE_KEY, stripped);
         });
     }
 
@@ -366,9 +371,7 @@ export function createHistoryOwner({
             if (!(await repository.getTombstone(id))) await reader.verifyConversation(id);
         }
         await cleanLegacySettingsInternal();
-        const readBack = await storage.get(LEGACY_STORAGE_KEY);
-        const parsed = typeof readBack === 'string' ? JSON.parse(readBack) : readBack;
-        if (parsed?.state && ('sessions' in parsed.state || 'messages' in parsed.state)) throw new Error('Legacy history cleanup failed');
+        if ((await scanLegacyHistory(await storage.get(LEGACY_STORAGE_KEY))).hasHistory) throw new Error('Legacy history cleanup failed');
         await publish({ ...current, phase: 'complete', enabled: true, progress: 1, lastError: null, legacyContentRemoved: true });
     }
 

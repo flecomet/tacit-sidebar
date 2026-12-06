@@ -3,6 +3,9 @@ import { vi, describe, it, expect, beforeEach, afterEach, beforeAll } from 'vite
 describe('Background Script - Local CORS', () => {
     let updateLocalCORS;
     let LOCAL_RULE_ID;
+    // Vitest clears mock calls before each test, so registrations made at import are kept here.
+    let installedListeners;
+    let startupListeners;
 
     beforeAll(async () => {
         // Mock chrome API globally BEFORE importing the file
@@ -24,6 +27,8 @@ describe('Background Script - Local CORS', () => {
         const module = await import('./index');
         updateLocalCORS = module.updateLocalCORS;
         LOCAL_RULE_ID = module.LOCAL_RULE_ID;
+        installedListeners = global.chrome.runtime.onInstalled.addListener.mock.calls.map(([fn]) => fn);
+        startupListeners = global.chrome.runtime.onStartup.addListener.mock.calls.map(([fn]) => fn);
     });
 
     afterEach(() => {
@@ -32,8 +37,8 @@ describe('Background Script - Local CORS', () => {
 
     it('should register updateLocalCORS listener on install and startup', async () => {
         // Verify listeners were attached during import
-        expect(global.chrome.runtime.onInstalled.addListener).toHaveBeenCalledWith(updateLocalCORS);
-        expect(global.chrome.runtime.onStartup.addListener).toHaveBeenCalledWith(updateLocalCORS);
+        expect(installedListeners).toContain(updateLocalCORS);
+        expect(startupListeners).toContain(updateLocalCORS);
 
         // Test the function logic
         updateLocalCORS();

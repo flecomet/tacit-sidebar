@@ -285,7 +285,7 @@ describe('App history encryption: cross-panel activation', () => {
         await publish(status('migrating', 0.1));
         expect(hydrate).toHaveBeenCalledTimes(1);
 
-        act(() => useChatStore.setState({ historyEnabled: false }));
+        act(() => { useChatStore.setState({ historyEnabled: false }); });
         await publish(status('disabled'));
         expect(hydrate).toHaveBeenCalledTimes(1);
     });
@@ -370,7 +370,7 @@ describe('App history encryption: persistence failures', () => {
         current = status('complete', 1);
         render(<App />);
         await waitFor(() => expect(useChatStore.getState().historyLoaded).toBe(true));
-        act(() => useChatStore.setState({ historyWriteError: 'Storage quota exceeded' }));
+        act(() => { useChatStore.setState({ historyWriteError: 'Storage quota exceeded' }); });
         expect(screen.getByRole('alert').textContent).toMatch(/could not be saved.*Storage quota exceeded/);
         expect(screen.queryByText(/Loading encrypted history/)).toBeNull();
     });
@@ -421,7 +421,7 @@ it('initializes a writable chat after another panel deletes the selected convers
     historyClient.restoreHistory.mockResolvedValue([]);
     await act(async () => { changeListeners.forEach(listener => listener()); });
     await waitFor(() => expect(useChatStore.getState().currentSessionId).not.toBe('a'));
-    act(() => useChatStore.getState().addMessage({ role: 'user', content: 'new question' }));
+    act(() => { useChatStore.getState().addMessage({ role: 'user', content: 'new question' }); });
     expect(useChatStore.getState().sessions[0].messages[0].content).toBe('new question');
 });
 

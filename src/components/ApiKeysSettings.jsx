@@ -9,7 +9,7 @@ import { encryptData } from '../utils/encryption';
 
 const PROVIDER_NAMES = { openrouter: 'OpenRouter', openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google' };
 const EMPTY_FORM = { id: null, label: '', key: '', baseUrl: '' };
-const INPUT = 'w-full p-2 bg-brand-input border border-brand-border rounded focus:ring-2 focus:ring-brand-cyan outline-none text-white text-sm';
+const INPUT = 'w-full p-2 bg-brand-input border border-brand-border rounded-sm focus:ring-2 focus:ring-brand-cyan outline-hidden text-white text-sm';
 
 const endpointBadge = (url) => !url ? null : (url === OPENROUTER_EU_BASE_URL ? 'EU' : 'Custom');
 
@@ -49,12 +49,12 @@ export default function ApiKeysSettings({ provider }) {
                 const isActive = k.id === active?.id;
                 const badge = endpointBadge(k.baseUrl);
                 return (
-                    <div key={k.id} className={`flex items-center gap-2 p-2 rounded border text-sm ${isActive ? 'border-brand-cyan bg-brand-cyan/10' : 'border-brand-border bg-brand-input'}`}>
+                    <div key={k.id} className={`flex items-center gap-2 p-2 rounded-sm border text-sm ${isActive ? 'border-brand-cyan bg-brand-cyan/10' : 'border-brand-border bg-brand-input'}`}>
                         <button type="button" onClick={() => setActiveApiKey(provider, k.id)} aria-label={`Use key ${k.label}`} aria-pressed={isActive}
                             className="flex-1 min-w-0 flex items-center gap-2 text-left">
                             {isActive ? <Check size={14} className="text-brand-cyan shrink-0" /> : <span className="w-3.5 shrink-0" />}
                             <span className="truncate text-gray-200">{k.label}</span>
-                            {badge && <span className="text-[10px] px-1 rounded border border-brand-border text-gray-400">{badge}</span>}
+                            {badge && <span className="text-[10px] px-1 rounded-sm border border-brand-border text-gray-400">{badge}</span>}
                         </button>
                         <button type="button" onClick={() => setForm({ id: k.id, label: k.label, key: '', baseUrl: k.baseUrl })}
                             aria-label={`Edit key ${k.label}`} className="p-1 text-gray-400 hover:text-gray-200">
@@ -76,7 +76,7 @@ export default function ApiKeysSettings({ provider }) {
             })}
 
             {editing ? (
-                <div className="space-y-2 p-2 rounded border border-brand-border">
+                <div className="space-y-2 p-2 rounded-sm border border-brand-border">
                     <input aria-label="Key label" value={editing.label} placeholder="Label (e.g. EU)" className={INPUT}
                         onChange={e => setForm({ ...editing, label: e.target.value })} />
                     <input aria-label="API key" type="password" autoComplete="new-password" value={editing.key} className={INPUT}
@@ -97,12 +97,12 @@ export default function ApiKeysSettings({ provider }) {
                     )}
                     <div className="flex gap-2">
                         <button type="button" onClick={save} disabled={saving}
-                            className="flex-1 bg-brand-cyan text-brand-dark py-1.5 rounded font-bold hover:bg-cyan-400 transition-colors">
+                            className="flex-1 bg-brand-cyan text-brand-dark py-1.5 rounded-sm font-bold hover:bg-cyan-400 transition-colors">
                             Save key
                         </button>
                         {(form || keys.length > 0) && (
                             <button type="button" onClick={() => setForm(null)}
-                                className="px-3 py-1.5 rounded border border-brand-border text-gray-300 hover:bg-white/5">
+                                className="px-3 py-1.5 rounded-sm border border-brand-border text-gray-300 hover:bg-white/5">
                                 Cancel
                             </button>
                         )}
@@ -110,7 +110,7 @@ export default function ApiKeysSettings({ provider }) {
                 </div>
             ) : (
                 <button type="button" onClick={() => setForm(EMPTY_FORM)}
-                    className="w-full flex items-center justify-center gap-1 py-1.5 rounded border border-dashed border-brand-border text-sm text-gray-400 hover:text-gray-200">
+                    className="w-full flex items-center justify-center gap-1 py-1.5 rounded-sm border border-dashed border-brand-border text-sm text-gray-400 hover:text-gray-200">
                     <Plus size={14} /> Add key
                 </button>
             )}

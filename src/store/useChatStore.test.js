@@ -57,8 +57,8 @@ describe('useChatStore', () => {
     });
 
     it('retains separately saved search keys across provider switches and persistence', async () => {
-        act(() => useChatStore.setState({ webSearchConfig: { provider: 'brave', encryptedApiKey: '' } }));
-        const update = config => act(() => useChatStore.getState().setWebSearchConfig(config));
+        act(() => { useChatStore.setState({ webSearchConfig: { provider: 'brave', encryptedApiKey: '' } }); });
+        const update = config => act(() => { useChatStore.getState().setWebSearchConfig(config); });
         update({ encryptedApiKey: 'encrypted-brave' });
         update({ provider: 'serper' });
         expect(useChatStore.getState().webSearchConfig.encryptedApiKey).toBe('');

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getOpenRouterWebFields, isOpenRouterEuEndpoint } from './openrouterPayload';
+import { getOpenRouterWebFields, isOpenRouterEuEndpoint, getOpenRouterModalities } from './openrouterPayload';
 
 const OR_BASE = 'https://openrouter.ai/api/v1';
 const EU_BASE = 'https://eu.openrouter.ai/api/v1';
@@ -89,5 +89,24 @@ describe('isOpenRouterEuEndpoint', () => {
         expect(isOpenRouterEuEndpoint(undefined)).toBe(false);
         expect(isOpenRouterEuEndpoint('')).toBe(false);
         expect(isOpenRouterEuEndpoint('not a url')).toBe(false);
+    });
+});
+
+describe('getOpenRouterModalities', () => {
+    it('asks for image and text from a model that outputs both', () => {
+        expect(getOpenRouterModalities({ provider: 'openrouter', outputModalities: ['image', 'text'] })).toEqual(['image', 'text']);
+    });
+
+    it('asks for image only from an image-only model', () => {
+        expect(getOpenRouterModalities({ provider: 'openrouter', outputModalities: ['image'] })).toEqual(['image']);
+    });
+
+    it('adds nothing for a text model or unknown metadata', () => {
+        expect(getOpenRouterModalities({ provider: 'openrouter', outputModalities: ['text'] })).toBeNull();
+        expect(getOpenRouterModalities({ provider: 'openrouter', outputModalities: undefined })).toBeNull();
+    });
+
+    it('adds nothing for other providers', () => {
+        expect(getOpenRouterModalities({ provider: 'openai', outputModalities: ['image', 'text'] })).toBeNull();
     });
 });

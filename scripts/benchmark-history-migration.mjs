@@ -1,10 +1,10 @@
 // Measures the history migration primitives outside a browser with synthetic data.
 // Usage: node scripts/benchmark-history-migration.mjs [--sizes=small,10,100,single,images] [--cpu-seconds=5]
 // The sandbox is Node with fake-indexeddb, so absolute times are not Chrome times. Chrome measurements remain the evidence for user-facing behavior.
-import { build } from 'esbuild';
+import { build } from 'rolldown';
 import { webcrypto } from 'node:crypto';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,22 +13,21 @@ const MIB = 1024 * 1024; // 1 Mio = 1 048 576 bytes
 const args = Object.fromEntries(process.argv.slice(2).map(arg => arg.replace(/^--/, '').split('=')));
 const sizes = (args.sizes || 'small,10').split(',');
 const cpuSeconds = Number(args['cpu-seconds'] || 5);
+const prepareOnly = 'prepare-only' in args;
 const root = resolve(new URL('..', import.meta.url).pathname);
 
 const work = await mkdtemp(join(tmpdir(), 'tacit-bench-'));
 const outfile = join(work, 'bundle.mjs');
-await build({
-    stdin: {
-        contents: `export * from './src/services/historyMigration.js'; export { openHistoryDatabase } from './src/services/historyRepository.js';`,
-        resolveDir: root,
-    },
-    bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error',
-});
+const entry = join(work, 'entry.mjs');
+await writeFile(entry, `export * from ${JSON.stringify(join(root, 'src/services/historyMigration.js'))}; export { openHistoryDatabase } from ${JSON.stringify(join(root, 'src/services/historyRepository.js'))};`);
+await build({ input: entry, platform: 'node', logLevel: 'silent', output: { file: outfile, format: 'esm' } });
 const { createHistoryOwner, migrationBudget, openHistoryDatabase } = await import(pathToFileURL(outfile).href);
 const { IDBFactory } = await import('fake-indexeddb');
 Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
 
-const text = bytes => 'x'.repeat(bytes);
+// --realistic mixes accents, quotes, newlines and emoji, which JSON parsing and UTF-8 encoding handle more slowly than ASCII.
+const sample = 'Voilà une réponse "citée" avec du code:\n\tconst x = {a: [1, 2]};\n🙂 fin. ';
+const text = bytes => ('realistic' in args ? sample.repeat(Math.ceil(bytes / sample.length)).slice(0, bytes) : 'x'.repeat(bytes));
 const image = bytes => `data:image/png;base64,${'A'.repeat(bytes)}`;
 const workloads = {
     small: () => sessions(200, 10, 200),
@@ -69,6 +68,15 @@ async function run(name) {
     t = performance.now();
     await noPause.activate();
     row.activateMs = +(performance.now() - t).toFixed(0);
+    // The longest event-loop stall while the legacy value is read, which is when the panel can wait on the worker.
+    row.prepareMaxStall = ms(lag.max / 1e6);
+    row.prepareHeapMiB = Math.round(peak / MIB);
+    if (prepareOnly) {
+        lag.disable();
+        clearInterval(sampler);
+        repository.close();
+        return row;
+    }
 
     // Interactive writes while conversion proceeds: append latency at the owner.
     const latencies = [];

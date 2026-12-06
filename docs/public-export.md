@@ -22,6 +22,8 @@ The scheduled GitHub model-catalog job remains active. Public contributions must
 
 The GitLab pipeline runs after pushes to `main` and can also be started manually. It installs dependencies, runs the tests and builds the selected public candidate before publishing. Jobs are serialized. A job whose source revision is no longer the tip of private `main` skips publication.
 
+The first automatic publication completed on 12 October 2026. It passed 1,022 tests, skipped five tests, built the extension and published the selected snapshot in 119 seconds. Existing GitHub branch protections remained in place, and private documentation remained outside the public history.
+
 The `public-export` environment requires four protected GitLab variables:
 
 - `PUBLIC_EXPORT_SSH_KEY`, a file variable containing the dedicated repository write key.

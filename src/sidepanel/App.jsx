@@ -49,6 +49,16 @@ export default function App() {
     const [loadingSessionIds, setLoadingSessionIds] = useState([]); // Track loading state per session
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const [attachments, setAttachments] = useState([]);
+    // Count of attachments still being read; sending waits for them so none is left out.
+    const [pendingReads, setPendingReads] = useState(0);
+    const trackRead = async (read) => {
+        setPendingReads(n => n + 1);
+        try {
+            return await read();
+        } finally {
+            setPendingReads(n => n - 1);
+        }
+    };
 
     const [tempLocalUrl, setTempLocalUrl] = useState('');
 
@@ -208,7 +218,7 @@ export default function App() {
         const file = e.target.files[0];
         if (!file) return;
         try {
-            const processed = await processFile(file);
+            const processed = await trackRead(() => processFile(file));
             setAttachments(prev => [...prev, processed]);
         } catch (err) {
             alert('Error processing file: ' + err.message);
@@ -217,7 +227,7 @@ export default function App() {
 
     const handleReadPage = async () => {
         try {
-            const processed = await scrapePage();
+            const processed = await trackRead(() => scrapePage());
             setAttachments(prev => [...prev, processed]);
         } catch (err) {
             if (err.message && err.message.includes('The extensions gallery cannot be scripted')) {
@@ -257,7 +267,7 @@ export default function App() {
         if (files.length > 0) {
             for (const file of files) {
                 try {
-                    const processed = await processFile(file);
+                    const processed = await trackRead(() => processFile(file));
                     setAttachments(prev => [...prev, processed]);
                 } catch (err) {
                     console.error("Error processing dropped file:", err);
@@ -275,11 +285,12 @@ export default function App() {
                 try {
                     const matches = url.match(/^data:([^;]+);/);
                     const contentType = matches ? matches[1] : 'application/octet-stream';
-                    const res = await fetch(url);
-                    const blob = await res.blob();
-                    const fileName = 'dropped_content.png'; // simplified
-                    const file = new File([blob], fileName, { type: contentType });
-                    const processed = await processFile(file);
+                    const processed = await trackRead(async () => {
+                        const res = await fetch(url);
+                        const blob = await res.blob();
+                        const fileName = 'dropped_content.png'; // simplified
+                        return processFile(new File([blob], fileName, { type: contentType }));
+                    });
                     setAttachments(prev => [...prev, processed]);
                 } catch (e) {
                     console.error("Failed to process data URL", e);
@@ -395,7 +406,7 @@ export default function App() {
         }
 
         // Nothing is added to the conversation, and the draft and attachments stay as they are.
-        if (isCatalogBlocked) return false;
+        if (isCatalogBlocked || pendingReads > 0) return false;
 
         // Capture session ID *before* async operation so we lock the correct session
         const initiatingSessionId = useChatStore.getState().currentSessionId;
@@ -418,6 +429,8 @@ export default function App() {
             // But we should really use addMessageToSession to be safe, though addMessage defaults to valid current.
             // Let's stick to addMessage for the user interaction trigger (synchronous-ish)
             addMessage(userMsg);
+            // The store now ends with userMsg; read it here, before any await lets another session take over.
+            const requestMessages = useChatStore.getState().messages;
 
             setAttachments([]);
 
@@ -476,18 +489,16 @@ export default function App() {
                 addMessage({ role: 'system', content: 'Web search is not available on the OpenRouter EU endpoint (data region). This message was sent without web search.' });
             }
 
-            // Use unified chat service
-            // IMPORTANT: Read fresh messages from store to handle edit/regenerate correctly
-            const currentMessages = useChatStore.getState().messages;
             const response = await chatService.sendMessage({
                 provider: provider,
                 baseUrl: baseUrl,
                 apiKey: apiKey,
                 model: model,
-                messages: currentMessages.concat(userMsg),
+                messages: requestMessages,
                 options: {
                     ...options,
                     modelMaxOutputTokens: activeModelData?.maxOutputTokens ?? null, // Caps max_tokens for web search
+                    modelOutputModalities: activeModelData?.architecture?.output_modalities ?? null, // Image models need `modalities`
                     webSearchConfig: activeWebSearchConfig // Pass decrypted config
                 },
                 signal: controller.signal
@@ -551,8 +562,7 @@ export default function App() {
         setAttachments([]);
 
         // Send the edited message using fresh messages from the store
-        // (The truncateAtMessage already updated the store, so handleSend's 
-        // messages.concat(userMsg) will use the truncated list)
+        // truncateAtMessage already updated the store, so handleSend appends to the truncated list.
         await handleSend(newContent);
     };
 
@@ -574,11 +584,12 @@ export default function App() {
                 </div>
             )}
             {/* Header */}
-            <div className="h-12 border-b border-brand-border bg-brand-card flex items-center justify-between px-4 shadow-sm z-10">
+            <div className="h-12 border-b border-brand-border bg-brand-card flex items-center justify-between px-4 shadow-xs z-10">
                 <div className="flex items-center gap-2">
                     <button
                         onClick={() => setIsHistoryOpen(true)}
                         disabled={historyLoading}
+                        aria-label="Chat history"
                         className="p-1.5 hover:bg-white/10 rounded-md text-gray-400 hover:text-white transition-colors mr-1"
                     >
                         <Menu size={18} />
@@ -628,13 +639,13 @@ export default function App() {
                     <div className="flex bg-brand-input rounded-lg p-1 mb-6 border border-brand-border">
                         <button
                             onClick={() => setProviderMode('cloud')}
-                            className={`flex-1 py-1.5 rounded-md text-sm font-bold transition-all ${providerMode === 'cloud' ? 'bg-brand-cyan text-brand-dark shadow-sm' : 'text-gray-400 hover:text-gray-200'}`}
+                            className={`flex-1 py-1.5 rounded-md text-sm font-bold transition-all ${providerMode === 'cloud' ? 'bg-brand-cyan text-brand-dark shadow-xs' : 'text-gray-400 hover:text-gray-200'}`}
                         >
                             Cloud
                         </button>
                         <button
                             onClick={() => setProviderMode('local')}
-                            className={`flex-1 py-1.5 rounded-md text-sm font-bold transition-all ${providerMode === 'local' ? 'bg-brand-cyan text-brand-dark shadow-sm' : 'text-gray-400 hover:text-gray-200'}`}
+                            className={`flex-1 py-1.5 rounded-md text-sm font-bold transition-all ${providerMode === 'local' ? 'bg-brand-cyan text-brand-dark shadow-xs' : 'text-gray-400 hover:text-gray-200'}`}
                         >
                             Local
                         </button>
@@ -651,7 +662,7 @@ export default function App() {
                                             <button
                                                 key={p}
                                                 onClick={() => setActiveCloudProvider(p)}
-                                                className={`py-2 px-3 rounded border text-sm capitalize ${activeCloudProvider === p ? 'border-brand-cyan bg-brand-cyan/10 text-brand-cyan font-bold' : 'border-brand-border bg-brand-input hover:bg-white/5 text-gray-400'}`}
+                                                className={`py-2 px-3 rounded-sm border text-sm capitalize ${activeCloudProvider === p ? 'border-brand-cyan bg-brand-cyan/10 text-brand-cyan font-bold' : 'border-brand-border bg-brand-input hover:bg-white/5 text-gray-400'}`}
                                             >
                                                 {p === 'openrouter' ? 'OpenRouter' : p}
                                             </button>
@@ -671,7 +682,7 @@ export default function App() {
                                     value={tempLocalUrl}
                                     onChange={(e) => setTempLocalUrl(e.target.value)}
                                     placeholder="http://localhost:11434/v1"
-                                    className="w-full p-2 bg-brand-input border border-brand-border rounded focus:ring-2 focus:ring-brand-cyan outline-none text-white"
+                                    className="w-full p-2 bg-brand-input border border-brand-border rounded-sm focus:ring-2 focus:ring-brand-cyan outline-hidden text-white"
                                 />
                                 <div className="flex justify-between items-center mt-1">
                                     <p className="text-xs text-gray-500">Status: {localBaseUrl === tempLocalUrl ? 'Saved' : 'Saving...'}</p>
@@ -684,13 +695,13 @@ export default function App() {
                                         <div className="flex gap-2">
                                             <button
                                                 onClick={() => setTempLocalUrl('http://localhost:11434/v1')}
-                                                className="flex-1 text-center bg-brand-input hover:bg-white/5 p-2 rounded border border-brand-border transition-colors pointer-events-auto cursor-pointer"
+                                                className="flex-1 text-center bg-brand-input hover:bg-white/5 p-2 rounded-sm border border-brand-border transition-colors pointer-events-auto cursor-pointer"
                                             >
                                                 Ollama
                                             </button>
                                             <button
                                                 onClick={() => setTempLocalUrl('http://localhost:1234/v1')}
-                                                className="flex-1 text-center bg-brand-input hover:bg-white/5 p-2 rounded border border-brand-border transition-colors pointer-events-auto cursor-pointer"
+                                                className="flex-1 text-center bg-brand-input hover:bg-white/5 p-2 rounded-sm border border-brand-border transition-colors pointer-events-auto cursor-pointer"
                                             >
                                                 LM Studio
                                             </button>
@@ -712,7 +723,7 @@ export default function App() {
                                                     <button
                                                         key={p}
                                                         onClick={() => setWebSearchConfig({ provider: p })}
-                                                        className={`py-1.5 px-2 rounded border text-xs capitalize ${webSearchConfig.provider === p ? 'border-brand-cyan bg-brand-cyan/10 text-brand-cyan font-bold' : 'border-brand-border bg-brand-input hover:bg-white/5 text-gray-400'}`}
+                                                        className={`py-1.5 px-2 rounded-sm border text-xs capitalize ${webSearchConfig.provider === p ? 'border-brand-cyan bg-brand-cyan/10 text-brand-cyan font-bold' : 'border-brand-border bg-brand-input hover:bg-white/5 text-gray-400'}`}
                                                     >
                                                         {p === 'brave' ? 'Brave' : p === 'serper' ? 'Serper.dev' : p === 'google' ? 'Google (existing customers)' : 'SerpApi'}
                                                     </button>
@@ -732,7 +743,7 @@ export default function App() {
                                                 value={tempSearchKey}
                                                 onChange={(e) => setTempSearchKey(e.target.value)}
                                                 placeholder="Key..."
-                                                className="w-full p-2 bg-brand-input border border-brand-border rounded focus:ring-2 focus:ring-brand-cyan outline-none text-white text-xs"
+                                                className="w-full p-2 bg-brand-input border border-brand-border rounded-sm focus:ring-2 focus:ring-brand-cyan outline-hidden text-white text-xs"
                                             />
                                         </div>
 
@@ -744,7 +755,7 @@ export default function App() {
                                                     value={tempSearchCX}
                                                     onChange={(e) => setTempSearchCX(e.target.value)}
                                                     placeholder="cx..."
-                                                    className="w-full p-2 bg-brand-input border border-brand-border rounded focus:ring-2 focus:ring-brand-cyan outline-none text-white text-xs"
+                                                    className="w-full p-2 bg-brand-input border border-brand-border rounded-sm focus:ring-2 focus:ring-brand-cyan outline-hidden text-white text-xs"
                                                 />
                                             </div>
                                         )}
@@ -758,7 +769,7 @@ export default function App() {
                                                 });
                                                 alert('Search configuration saved!');
                                             }}
-                                            className="w-full bg-brand-input hover:bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/50 py-1.5 rounded text-xs font-bold transition-colors"
+                                            className="w-full bg-brand-input hover:bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/50 py-1.5 rounded-sm text-xs font-bold transition-colors"
                                         >
                                             Save Search Config
                                         </button>
@@ -791,7 +802,7 @@ export default function App() {
                                                 value={tempLmIntegration}
                                                 onChange={(e) => setTempLmIntegration(e.target.value)}
                                                 placeholder="mcp/my-search"
-                                                className="w-full p-2 bg-brand-input border border-brand-border rounded focus:ring-2 focus:ring-brand-cyan outline-none text-white text-xs"
+                                                className="w-full p-2 bg-brand-input border border-brand-border rounded-sm focus:ring-2 focus:ring-brand-cyan outline-hidden text-white text-xs"
                                             />
                                         </div>
 
@@ -802,7 +813,7 @@ export default function App() {
                                                 value={tempLmTools}
                                                 onChange={(e) => setTempLmTools(e.target.value)}
                                                 placeholder="web_search"
-                                                className="w-full p-2 bg-brand-input border border-brand-border rounded focus:ring-2 focus:ring-brand-cyan outline-none text-white text-xs"
+                                                className="w-full p-2 bg-brand-input border border-brand-border rounded-sm focus:ring-2 focus:ring-brand-cyan outline-hidden text-white text-xs"
                                             />
                                         </div>
 
@@ -813,7 +824,7 @@ export default function App() {
                                                 value={tempLmToken}
                                                 onChange={(e) => setTempLmToken(e.target.value)}
                                                 placeholder="Token..."
-                                                className="w-full p-2 bg-brand-input border border-brand-border rounded focus:ring-2 focus:ring-brand-cyan outline-none text-white text-xs"
+                                                className="w-full p-2 bg-brand-input border border-brand-border rounded-sm focus:ring-2 focus:ring-brand-cyan outline-hidden text-white text-xs"
                                             />
                                         </div>
 
@@ -828,7 +839,7 @@ export default function App() {
                                                 });
                                                 alert('LM Studio search configuration saved!');
                                             }}
-                                            className="w-full bg-brand-input hover:bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/50 py-1.5 rounded text-xs font-bold transition-colors"
+                                            className="w-full bg-brand-input hover:bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/50 py-1.5 rounded-sm text-xs font-bold transition-colors"
                                         >
                                             Save LM Studio Search
                                         </button>
@@ -858,16 +869,16 @@ export default function App() {
                                     <div>
                                         <p className="font-bold text-gray-300 mb-1">Ollama</p>
                                         <p>1. Install from <a href="https://ollama.com" target="_blank" className="text-brand-cyan hover:underline">ollama.com</a></p>
-                                        <p>2. Run command: <code className="bg-white/10 px-1 rounded">ollama run llama3</code></p>
-                                        <p>3. Default URL is <code className="bg-white/10 px-1 rounded">http://localhost:11434/v1</code></p>
+                                        <p>2. Run command: <code className="bg-white/10 px-1 rounded-sm">ollama run llama3</code></p>
+                                        <p>3. Default URL is <code className="bg-white/10 px-1 rounded-sm">http://localhost:11434/v1</code></p>
                                     </div>
                                     <div>
                                         <p className="font-bold text-gray-300 mb-1">LM Studio</p>
                                         <p>1. Start Local Server in LM Studio</p>
-                                        <p>2. Default URL is <code className="bg-white/10 px-1 rounded">http://localhost:1234/v1</code></p>
+                                        <p>2. Default URL is <code className="bg-white/10 px-1 rounded-sm">http://localhost:1234/v1</code></p>
                                         <p>3. For MCP web search (0.4.0 or newer), turn on "Allow calling servers from mcp.json" and "Require Authentication" in the server settings, then create an API token. For a remote MCP URL, turn on "Allow per-request MCPs"</p>
                                     </div>
-                                    <div className="p-2 bg-brand-cyan/10 border border-brand-cyan/20 rounded mt-2">
+                                    <div className="p-2 bg-brand-cyan/10 border border-brand-cyan/20 rounded-sm mt-2">
                                         <p className="text-brand-cyan">Tacit automatically handles CORS for standard ports (11434, 1234).</p>
                                     </div>
                                 </div>
@@ -925,7 +936,7 @@ export default function App() {
                             <div
                                 key={i}
                                 onClick={() => setViewingFile(file)}
-                                className="flex items-center gap-2 bg-brand-input px-2 py-1 rounded text-xs border border-brand-border shadow-sm text-gray-200 cursor-pointer hover:bg-white/5 transition-colors"
+                                className="flex items-center gap-2 bg-brand-input px-2 py-1 rounded-sm text-xs border border-brand-border shadow-xs text-gray-200 cursor-pointer hover:bg-white/5 transition-colors"
                             >
                                 <span className="truncate max-w-[120px]">{file.name}</span>
                                 <button onClick={(e) => {
@@ -948,6 +959,7 @@ export default function App() {
                 onReadPage={handleReadPage}
                 isLoading={isCurrentSessionLoading}
                 disabled={isCurrentSessionLoading || historyLoading}
+                attachmentsPending={pendingReads > 0}
                 providerMode={providerMode}
                 activeProvider={providerMode === 'local' ? 'local' : activeCloudProvider}
                 catalogStatus={catalogStatus}

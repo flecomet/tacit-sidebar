@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { MessageSquare, Trash2, X, Plus, Search } from 'lucide-react';
 import { useChatStore } from '../store/useChatStore';
 
@@ -46,6 +46,15 @@ export default function HistorySidebar({ isOpen, onClose }) {
         return sorted.filter(session => sessionMatchesQuery(session, searchQuery));
     }, [sessions, searchQuery]);
 
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') onClose();
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, onClose]);
+
     if (!isOpen) return null;
 
     const handleSelect = (id) => {
@@ -87,7 +96,7 @@ export default function HistorySidebar({ isOpen, onClose }) {
                         placeholder="Search chats..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-8 py-2 bg-brand-input text-sm text-gray-200 rounded-lg border border-brand-border focus:outline-none focus:border-brand-cyan/50 placeholder:text-gray-500"
+                        className="w-full pl-9 pr-8 py-2 bg-brand-input text-sm text-gray-200 rounded-lg border border-brand-border focus:outline-hidden focus:border-brand-cyan/50 placeholder:text-gray-500"
                     />
                     {searchQuery && (
                         <button

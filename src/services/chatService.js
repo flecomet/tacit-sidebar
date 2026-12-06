@@ -6,7 +6,7 @@
 import { manualToolAdapter } from './manualToolAdapter';
 import { explicitSearchQuery } from './searchIntent';
 import { webSearchService } from './webSearchService';
-import { getOpenRouterWebFields } from './openrouterPayload';
+import { getOpenRouterWebFields, getOpenRouterModalities } from './openrouterPayload';
 import { toNativeUrl, buildIntegrations, buildNativeInput, parseNativeResponse } from './lmStudioNative';
 
 const LM_STUDIO_FALLBACK_NOTICE = 'LM Studio MCP unavailable, using built-in search';
@@ -66,9 +66,8 @@ export const chatService = {
             return this.sendOpenAIResponses({ baseUrl, apiKey, model, messages, options, signal });
         }
 
-        // modelMaxOutputTokens is metadata for the request, not a payload field, so it is removed here.
-        // lmStudioSearch is read by sendLmStudioNative and never belongs in the request body.
-        const { webSearch, webSearchConfig, modelMaxOutputTokens, lmStudioSearch, ...otherOptions } = options;
+        // Model metadata and lmStudioSearch steer the request but are not payload fields.
+        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, ...otherOptions } = options;
 
         let finalMessages = messages;
         let isLocalWebSearch = false;
@@ -153,6 +152,9 @@ export const chatService = {
             maxOutputTokens: modelMaxOutputTokens
         });
         Object.assign(payload, webFields);
+
+        const modalities = getOpenRouterModalities({ provider, outputModalities: modelOutputModalities });
+        if (modalities) payload.modalities = modalities;
 
         // Enable streaming for OpenRouter to support proper cancellation
         // When streaming is enabled, aborting the connection stops billing
@@ -611,7 +613,7 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
             "anthropic-dangerous-direct-browser-access": "true" // Required for browser usage
         };
 
-        const { webSearch, ...restOptions } = options;
+        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, ...restOptions } = options;
 
         const payload = {
             model: model,
@@ -715,7 +717,7 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
 
         const systemMessage = messages.find(m => m.role === 'system');
 
-        const { webSearch, webSearchConfig, ...generationConfig } = options;
+        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, ...generationConfig } = options;
 
         const payload = {
             contents: contents,

@@ -12,7 +12,7 @@ import { WEB_SEARCH_PREFIX } from '../services/searchIntent';
 
 export default function ChatInput({
     onSend, onStop, onUpload, onReadPage, isLoading, disabled, providerMode, activeProvider,
-    catalogStatus = 'ready', catalogError = '', onRefreshModels, onOpenSettings,
+    catalogStatus = 'ready', catalogError = '', onRefreshModels, onOpenSettings, attachmentsPending = false,
 }) {
     const { model, availableModels, messages } = useChatStore();
     const chatCost = sessionCost(messages);
@@ -187,7 +187,8 @@ export default function ChatInput({
 
     return (
         <div className="p-4 bg-brand-dark border-t border-brand-border flex flex-col gap-2">
-            <div className="flex gap-2 items-end">
+            {/* Wraps the text box onto its own line when the panel is too narrow for one row. */}
+            <div className="flex flex-wrap gap-2 items-end">
                 {/* File Upload */}
                 <label className="p-2 text-gray-400 hover:text-gray-200 cursor-pointer transition-colors" title="Attach file">
                     <Paperclip size={20} />
@@ -232,7 +233,7 @@ export default function ChatInput({
                     onRefreshModels={onRefreshModels} onOpenSettings={onOpenSettings} />
 
                 {/* Text Input with Prompt Picker */}
-                <div className="relative flex-1">
+                <div className="relative flex-1 basis-[180px] min-w-0">
                     {/* Prompt Picker Dropdown */}
                     {showPromptPicker && filteredPrompts.length > 0 && (
                         <div className="absolute bottom-full left-0 right-0 mb-1 max-h-80 bg-brand-card border border-brand-border rounded-lg shadow-lg overflow-hidden z-30">
@@ -256,17 +257,17 @@ export default function ChatInput({
                                                     Prompt name
                                                     <input autoFocus value={editingPrompt.name}
                                                         onChange={(e) => setEditingPrompt({ ...editingPrompt, name: e.target.value })}
-                                                        className="mt-1 w-full bg-brand-input border border-brand-border rounded px-2 py-1 text-gray-100 focus:outline-none focus:ring-1 focus:ring-brand-cyan" />
+                                                        className="mt-1 w-full bg-brand-input border border-brand-border rounded-sm px-2 py-1 text-gray-100 focus:outline-hidden focus:ring-1 focus:ring-brand-cyan" />
                                                 </label>
                                                 <label className="text-gray-300">
                                                     Prompt text
                                                     <textarea value={editingPrompt.content} rows={4}
                                                         onChange={(e) => setEditingPrompt({ ...editingPrompt, content: e.target.value })}
-                                                        className="mt-1 w-full bg-brand-input border border-brand-border rounded px-2 py-1 text-gray-100 focus:outline-none focus:ring-1 focus:ring-brand-cyan" />
+                                                        className="mt-1 w-full bg-brand-input border border-brand-border rounded-sm px-2 py-1 text-gray-100 focus:outline-hidden focus:ring-1 focus:ring-brand-cyan" />
                                                 </label>
                                                 <div className="flex gap-2">
                                                     <button type="submit" disabled={!editingPrompt.name.trim() || !editingPrompt.content.trim()}
-                                                        className="px-2 py-1 rounded bg-brand-cyan text-brand-dark disabled:opacity-40">Save changes</button>
+                                                        className="px-2 py-1 rounded-sm bg-brand-cyan text-brand-dark disabled:opacity-40">Save changes</button>
                                                     <button type="button" onClick={closePromptAction} className="px-2 py-1 text-gray-300">Cancel</button>
                                                 </div>
                                             </form>
@@ -277,7 +278,7 @@ export default function ChatInput({
                                                 <p>Delete “{prompt.name}”? This cannot be undone.</p>
                                                 <div className="flex gap-2 mt-2">
                                                     <button type="button" autoFocus onClick={() => { deletePrompt(prompt.id); closePromptAction(); }}
-                                                        className="px-2 py-1 rounded bg-red-600 text-white">Confirm delete</button>
+                                                        className="px-2 py-1 rounded-sm bg-red-600 text-white">Confirm delete</button>
                                                     <button type="button" onClick={closePromptAction} className="px-2 py-1">Cancel</button>
                                                 </div>
                                             </div>
@@ -323,7 +324,7 @@ export default function ChatInput({
                         onChange={(e) => setInput(e.target.value)}
                         onKeyDown={handleKeyDown}
                         placeholder="Ask... (type / for prompts)"
-                        className={`w-full resize-none bg-brand-input border border-brand-border ${showSearchSuggestion ? 'rounded-b-lg border-t-0' : 'rounded-lg'} px-3 py-2 text-sm text-gray-100 focus:outline-none focus:ring-1 focus:ring-brand-cyan max-h-[160px] min-h-[40px] placeholder-gray-500 overflow-y-auto`}
+                        className={`w-full resize-none bg-brand-input border border-brand-border ${showSearchSuggestion ? 'rounded-b-lg border-t-0' : 'rounded-lg'} px-3 py-2 text-sm text-gray-100 focus:outline-hidden focus:ring-1 focus:ring-brand-cyan max-h-[160px] min-h-[40px] placeholder-gray-500 overflow-y-auto`}
                         rows={1}
                     />
                 </div>
@@ -331,7 +332,7 @@ export default function ChatInput({
                 {isLoading && onStop ? (
                     <button
                         onClick={onStop}
-                        className="p-2 bg-gray-700 text-gray-300 rounded-lg hover:bg-gray-600 hover:text-white transition-all shadow-sm active:scale-95 border border-gray-600"
+                        className="p-2 bg-gray-700 text-gray-300 rounded-lg hover:bg-gray-600 hover:text-white transition-all shadow-xs active:scale-95 border border-gray-600"
                         aria-label="Stop"
                         title="Stop generation"
                     >
@@ -340,8 +341,9 @@ export default function ChatInput({
                 ) : (
                     <button
                         onClick={handleSend}
-                        disabled={!input.trim() || disabled || isCatalogBlocked}
-                        className="p-2 bg-brand-cyan text-brand-dark rounded-lg hover:opacity-90 disabled:bg-brand-input disabled:text-gray-500 transition-all shadow-sm active:scale-95"
+                        disabled={!input.trim() || disabled || isCatalogBlocked || attachmentsPending}
+                        title={attachmentsPending ? 'Reading attachment…' : undefined}
+                        className="p-2 bg-brand-cyan text-brand-dark rounded-lg hover:opacity-90 disabled:bg-brand-input disabled:text-gray-500 transition-all shadow-xs active:scale-95"
                         aria-label="Send"
                     >
                         <Send size={18} />
