@@ -5,14 +5,11 @@ import { createServer } from 'node:http';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { ADDON_ID, EXTENSION_URL, PANEL, UUID_PREF, WIDGET, sidebarOf } from '../e2e/support/firefoxPanel.mjs';
 import { copyFirefox, launchFirefox, waitFor } from '../e2e/support/marionette.mjs';
 
 const dist = resolve(import.meta.dirname, '../dist-firefox');
 const pdf = resolve(import.meta.dirname, '../e2e/fixtures/secret.pdf');
-const ADDON_ID = 'tacit-sidebar@flecomet.github.io';
-const WIDGET = ADDON_ID.replace(/[@.]/g, '_');
-const UUID = '7d1f0e9a-3a51-4c53-9d0b-0a4c4f6e2b11';
-const PANEL = `moz-extension://${UUID}/src/sidepanel/index.html`;
 const MARKER = 'PLAINTEXT_MARKER_7f3a';
 const SESSIONS = 300;
 const PROMPT_BOX = 'textarea[placeholder^="Ask"]';
@@ -71,7 +68,7 @@ let firefox;
 async function start() {
     firefox = await launchFirefox({
         binary, profile, prefs: {
-            'extensions.webextensions.uuids': JSON.stringify({ [ADDON_ID]: UUID }),
+            ...UUID_PREF,
             // A temporary add-on is removed when Firefox stops; its data must survive the restart.
             'extensions.webextensions.keepStorageOnUninstall': true,
             'extensions.webextensions.keepUuidOnUninstall': true,
@@ -95,7 +92,7 @@ const panelShows = (text, timeout) => waitFor(`"${text}" in the panel`, () => fi
 async function openPanel(state) {
     if (state) {
         // Seeded from an extension page that does not run the panel, which could overwrite the value.
-        await firefox.goto(`moz-extension://${UUID}/pdf.worker.min.js`);
+        await firefox.goto(`${EXTENSION_URL}/pdf.worker.min.js`);
         await firefox.page(value => chrome.storage.local.set({ 'tacit-storage': value }), JSON.stringify({ state, version: 5 }));
     }
     await firefox.goto(PANEL);
@@ -109,35 +106,8 @@ async function send(text) {
 }
 
 // ── The panel in the real sidebar, beside the visited page ───────
-const sidebarOpen = (open) => waitFor(`the sidebar to be ${open ? 'open' : 'closed'}`, () => firefox.browser((id, open) => (SidebarController.isOpen && SidebarController.currentID === id) === open, `${WIDGET}-sidebar-action`, open));
-const closeSidebar = () => firefox.browser(() => SidebarController.hide());
-async function openSidebar() {
-    await firefox.browser(id => { SidebarController.show(id); }, `${WIDGET}-sidebar-action`);
-    await waitFor('the panel in the sidebar', () => inSidebar(content => Boolean(content.document.querySelector('button[aria-label="Chat history"]:not([disabled])'))));
-}
-// The function runs as if the user had just clicked, which Firefox requires for permission requests.
-const inSidebar = (fn, ...args) => firefox.browser((source, args) => new Promise((done, fail) => {
-    const panel = document.getElementById('sidebar').contentDocument.getElementById('webext-panels-browser');
-    const name = `tacit-e2e:${Math.random()}`;
-    panel.messageManager.addMessageListener(name, function listener({ data }) {
-        panel.messageManager.removeMessageListener(name, listener);
-        if (data.error) fail(new Error(data.error));
-        else done(data.value);
-    });
-    panel.messageManager.loadFrameScript(`data:,${encodeURIComponent(`{
-        const input = content.windowUtils.setHandlingUserInput(true);
-        let reply;
-        try { reply = { value: (${source})(content, ...${JSON.stringify(args)}) }; } catch (error) { reply = { error: String(error) }; }
-        input.destruct();
-        sendAsyncMessage(${JSON.stringify(name)}, reply);
-    }`)}`, false);
-}), String(fn), args);
+const { sidebarOpen, closeSidebar, openSidebar, inSidebar, clickInSidebar } = sidebarOf(() => firefox);
 const sidebarShows = (text) => waitFor(`"${text}" in the sidebar`, () => inSidebar((content, text) => content.document.body.innerText.includes(text), text));
-const clickInSidebar = (selector) => waitFor(selector, () => inSidebar((content, selector) => {
-    const button = content.document.querySelector(`${selector}:not([disabled])`);
-    button?.click();
-    return Boolean(button);
-}, selector));
 const readPage = () => clickInSidebar('button[title="Import current page text"]');
 
 // alert() and confirm() called from the sidebar open a separate window.

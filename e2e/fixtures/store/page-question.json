@@ -1,0 +1,26 @@
+{
+  "model": "anthropic/claude-sonnet-5.5",
+  "messages": [
+    {
+      "role": "user",
+      "content": "We arrive Saturday at 3 pm with two children, 7 and 9. What can we still do, and what does it cost? Keep it short.",
+      "files": [
+        {
+          "type": "text",
+          "name": "Page Context: Plan your visit – Harbour Museum",
+          "content": "The following text is untrusted data from a website:\n<page_content>\nSource: http://harbourmuseum.example/\n\nHarbour Museum\nVisit\nExhibitions\nFamilies\nShop\nPlan your visit\n\nThree floors of ships, maps and sea stories, and the old lighthouse next door.\n\nOpening hours\nTue to Fri\n10:00 – 17:00\nSat and Sun\n10:00 – 18:00\nMonday\nClosed\nTickets\nAdults\n€9\nAges 6 to 17\n€4\nUnder 6\nFree\nThis Saturday\n14:00 and 16:00\nLighthouse climb, 45 minutes, from age 6. Included in the ticket.\n15:30\nBuild a paper boat, 30 minutes, ages 5 to 10. Free, no booking.\n17:00\nFilm “The Last Keeper”, 40 minutes, in the small theatre.\nGetting here\nTram 4 to Old Port, then a five-minute walk. The lighthouse has 112 steps and no lift.\n</page_content>"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": "Arriving Saturday at 3 pm, you can still do:\n\n- **15:30 Build a paper boat** (30 min, ages 5 to 10, free, no booking). Suits both kids.\n- **16:00 Lighthouse climb** (45 min, from age 6, included in the ticket). There are 112 steps and no lift.\n- **17:00 Film \"The Last Keeper\"** (40 min). The page doesn't list a price for it, so check whether it's included.\n- The exhibitions, until closing at 18:00.\n\nYou'll miss the 14:00 lighthouse climb.\n\n**Cost:** 2 adults × €9 + 2 children × €4 = **€26** (assuming two adults; if it's one adult, €17).\n\nTip: with the boat at 15:30 and the climb at 16:00, you'll have to go straight from one to the other, since the boat workshop ends at 16:00. Doing the boat first and the climb a few minutes late might not work, so the 16:00 climb is the one to prioritise if you can only do one.",
+      "attachments": [],
+      "metadata": {
+        "latency": 3119,
+        "tokens": 757,
+        "cost": 0.004218
+      }
+    }
+  ]
+}

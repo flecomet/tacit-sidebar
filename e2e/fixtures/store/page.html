@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan your visit – Harbour Museum</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fbf8f2; color: #22313a; font: 16px/1.5 system-ui, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 18px 40px; background: #fff; border-bottom: 1px solid #e6dfd2; }
+  .name { font: 700 21px Georgia, serif; color: #12445a; }
+  nav { display: flex; gap: 22px; font-size: 14px; color: #55666f; }
+  nav b { color: #12445a; }
+  .hero { display: block; width: 100%; height: 190px; }
+  main { padding: 24px 40px; }
+  h1 { margin: 0 0 6px; font: 700 32px Georgia, serif; color: #12445a; }
+  h2 { margin: 0 0 8px; font: 700 18px Georgia, serif; color: #12445a; }
+  p { margin: 0 0 18px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  section { padding: 16px 18px; background: #fff; border: 1px solid #e6dfd2; border-radius: 10px; font-size: 14.5px; }
+  .wide { grid-column: 1 / -1; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
+  dt { font-weight: 600; } dd { margin: 0; }
+</style>
+</head>
+<body>
+<header><div class="name">Harbour Museum</div><nav><b>Visit</b><span>Exhibitions</span><span>Families</span><span>Shop</span></nav></header>
+<svg class="hero" viewBox="0 0 860 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c59f"/><stop offset="1" stop-color="#fbe9d0"/></linearGradient></defs>
+  <rect width="860" height="190" fill="url(#sky)"/>
+  <circle cx="610" cy="78" r="30" fill="#fff4dc"/>
+  <path d="M0 138 Q140 104 280 134 T560 130 T860 122 V190 H0Z" fill="#8fb5bd"/>
+  <path d="M118 150 L128 48 H158 L168 150Z" fill="#fff"/><path d="M125 82 H161 L164 108 H122Z" fill="#c8503c"/>
+  <rect x="124" y="32" width="38" height="16" fill="#12445a"/><path d="M122 32 L143 16 L164 32Z" fill="#c8503c"/>
+  <path d="M162 36 L420 6 V72 L162 46Z" fill="#fff4dc" opacity=".55"/>
+  <path d="M0 150 Q110 134 240 152 T480 152 T860 148 V190 H0Z" fill="#2c6b80"/>
+  <path d="M520 146 H640 L622 166 H540Z" fill="#7a3b2e"/><path d="M576 142 V78 L626 138Z" fill="#fff"/><path d="M570 142 V90 L534 138Z" fill="#f3e4cb"/>
+  <path d="M0 170 Q120 160 260 171 T560 170 T860 168 V190 H0Z" fill="#12445a"/>
+</svg>
+<main>
+  <h1>Plan your visit</h1>
+  <p>Three floors of ships, maps and sea stories, and the old lighthouse next door.</p>
+  <div class="cards">
+    <section><h2>Opening hours</h2><dl><dt>Tue to Fri</dt><dd>10:00 – 17:00</dd><dt>Sat and Sun</dt><dd>10:00 – 18:00</dd><dt>Monday</dt><dd>Closed</dd></dl></section>
+    <section><h2>Tickets</h2><dl><dt>Adults</dt><dd>€9</dd><dt>Ages 6 to 17</dt><dd>€4</dd><dt>Under 6</dt><dd>Free</dd></dl></section>
+    <section class="wide"><h2>This Saturday</h2><dl>
+      <dt>14:00 and 16:00</dt><dd>Lighthouse climb, 45 minutes, from age 6. Included in the ticket.</dd>
+      <dt>15:30</dt><dd>Build a paper boat, 30 minutes, ages 5 to 10. Free, no booking.</dd>
+      <dt>17:00</dt><dd>Film “The Last Keeper”, 40 minutes, in the small theatre.</dd>
+    </dl></section>
+    <section class="wide"><h2>Getting here</h2>Tram 4 to Old Port, then a five-minute walk. The lighthouse has 112 steps and no lift.</section>
+  </div>
+</main>
+</body>
+</html>

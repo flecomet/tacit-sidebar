@@ -17,10 +17,15 @@ async function send(message) {
     return response;
 }
 
+const STATUS_TIMEOUT_MS = 3000;
+
 // The repository is readable from the panel, so the status survives a service worker that does not answer.
-export async function getHistoryStatus() {
+export async function getHistoryStatus({ timeoutMs = STATUS_TIMEOUT_MS } = {}) {
+    let timer;
     try {
-        return await send({ type: 'history.status' });
+        // After an update applied at browser startup, Chromium can leave messages to the worker pending forever.
+        const expired = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('History service did not answer in time')), timeoutMs); });
+        return await Promise.race([send({ type: 'history.status' }), expired]);
     } catch (error) {
         if (typeof indexedDB === 'undefined') return { ...disabledHistoryStatus };
         const repository = await openHistoryDatabase({ readOnly: true }).catch(error => {
@@ -33,6 +38,8 @@ export async function getHistoryStatus() {
         } finally {
             repository.close();
         }
+    } finally {
+        clearTimeout(timer);
     }
 }
 

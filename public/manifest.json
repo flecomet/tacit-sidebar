@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Tacit – Private AI Sidebar for Local & Cloud Models",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "description": "Zero-tracking AI assistant. Chat with GPT, Claude, Gemini, or local models without subscription.",
     "permissions": [
         "sidePanel",

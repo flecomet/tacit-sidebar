@@ -23,7 +23,7 @@
     },
     "CHANGELOG.md": {
       "mode": "100644",
-      "oid": "5d9a7f5295fdaf818cf475f515f7d20d05f79659"
+      "oid": "d2d254e0be421547a454ff911316118bb3658f80"
     },
     "LICENSE": {
       "mode": "100644",
@@ -49,6 +49,30 @@
       "mode": "100644",
       "oid": "b772b6e224e79fa7d72ed0d502d37819a5a42c7c"
     },
+    "assets/store/chrome/1-page-question.png": {
+      "mode": "100644",
+      "oid": "7eaa9c1759009dbb4a628c534345197377c74135"
+    },
+    "assets/store/chrome/2-generated-image.png": {
+      "mode": "100644",
+      "oid": "d1bb61e57090ce0b84d2aec2e83708593957acc5"
+    },
+    "assets/store/chrome/3-model-picker.png": {
+      "mode": "100644",
+      "oid": "78820294306c18aa5564c43d19fdb72deaadb4db"
+    },
+    "assets/store/firefox/1-page-question.png": {
+      "mode": "100644",
+      "oid": "0f1331b74fecd3043e541fe1c4d64c2a3f728605"
+    },
+    "assets/store/firefox/2-generated-image.png": {
+      "mode": "100644",
+      "oid": "4d860da6d9b8a0e617925ea4bc7bce9bbe1a90e0"
+    },
+    "assets/store/firefox/3-model-picker.png": {
+      "mode": "100644",
+      "oid": "80d0bd10c06a5fe5c667d6780fb97871f48d8e60"
+    },
     "docs/history-encryption-verification.md": {
       "mode": "100644",
       "oid": "c956d7d9a69738584470d0955233b66214a3c5ce"
@@ -69,6 +93,22 @@
       "mode": "100644",
       "oid": "3d043359d7363a2a9b10ac9551c1ffe86b52313b"
     },
+    "e2e/fixtures/store/generated-image.jpeg": {
+      "mode": "100644",
+      "oid": "fd9e718956c93c410b2683e6c031cf31cf9474cc"
+    },
+    "e2e/fixtures/store/generated-image.json": {
+      "mode": "100644",
+      "oid": "13c6ebb2111da521c1f9e84db8b07498753cd552"
+    },
+    "e2e/fixtures/store/page-question.json": {
+      "mode": "100644",
+      "oid": "3afa1cb196be017c8b331f114cb09698f2bc9cce"
+    },
+    "e2e/fixtures/store/page.html": {
+      "mode": "100644",
+      "oid": "57404a1774c92973736263f4aeffe8aaa096f17c"
+    },
     "e2e/live.spec.mjs": {
       "mode": "100644",
       "oid": "36a01bdcef70b6b4c7197b4e8b8948de789a6ae6"
@@ -81,6 +121,10 @@
       "mode": "100644",
       "oid": "0339143e6ee73c53dd22c7599e9ff56e7c68a347"
     },
+    "e2e/support/firefoxPanel.mjs": {
+      "mode": "100644",
+      "oid": "63afaddcc8caa1b390981caa7f6aa7dd6832f1e0"
+    },
     "e2e/support/marionette.mjs": {
       "mode": "100644",
       "oid": "843241e272cac32c17e487c82e94587aa0f6b022"
@@ -91,11 +135,11 @@
     },
     "package-lock.json": {
       "mode": "100644",
-      "oid": "d2d008bb85cf7d08962f89396f3b7b69a3d3d7fb"
+      "oid": "25d5e5b9403b0bd73e92ab4553aeb8da53a9542f"
     },
     "package.json": {
       "mode": "100644",
-      "oid": "470ad79d94213e1b67e7ed6af04ed033affa21b7"
+      "oid": "ff8ae6885dd617acb5c42fea92800b5287819257"
     },
     "playwright.config.mjs": {
       "mode": "100644",
@@ -115,7 +159,7 @@
     },
     "public/manifest.json": {
       "mode": "100644",
-      "oid": "7e1d3a0e227b2a70deb27dbc978d55567409d691"
+      "oid": "186bdcf6ad1f96e2962be810e950d853c5bc44b1"
     },
     "public/pdf.worker.min.js": {
       "mode": "100644",
@@ -127,7 +171,7 @@
     },
     "scripts/build-extension.sh": {
       "mode": "100755",
-      "oid": "f4920d61b210d4d07d6a9013ce5e96a666d06807"
+      "oid": "84d4d7f6151493b6847e200dd5c460d396a4ce72"
     },
     "scripts/check-models.mjs": {
       "mode": "100644",
@@ -135,7 +179,7 @@
     },
     "scripts/e2e-firefox.mjs": {
       "mode": "100644",
-      "oid": "21e7657515e23d974c7044b6e49ee67d53b358b1"
+      "oid": "badf6d50836caed4a93979d4dc798d771ca1a455"
     },
     "scripts/e2e-history-encryption.mjs": {
       "mode": "100644",
@@ -156,6 +200,18 @@
     "scripts/publish-public.test.js": {
       "mode": "100644",
       "oid": "80909d8e884b1281fafc645ea71f7a4378313dca"
+    },
+    "scripts/screenshot-diff.mjs": {
+      "mode": "100644",
+      "oid": "dfa7aa598b529dd0eefd233c2e24f2e3d8709bd2"
+    },
+    "scripts/screenshot-diff.test.js": {
+      "mode": "100644",
+      "oid": "bf737bd26a9adc0683b6f217cebf9c1ab67cdc33"
+    },
+    "scripts/store-screenshots.mjs": {
+      "mode": "100644",
+      "oid": "42679d357314264b0507fae312576e694a89c492"
     },
     "src/background/historyService.js": {
       "mode": "100644",
@@ -355,11 +411,11 @@
     },
     "src/services/historyClient.js": {
       "mode": "100644",
-      "oid": "0cb346638e8d1f5af6e5108fcefd44fd63733579"
+      "oid": "89a6ad674ada2a981ad20549f4fede7a20f2d685"
     },
     "src/services/historyClient.test.js": {
       "mode": "100644",
-      "oid": "f46dffee4517cdf9fd72777c9a9f01f76517e1ec"
+      "oid": "5c27f95d672d7d7ee8e8b0e6abd00726126974fd"
     },
     "src/services/historyCrypto.js": {
       "mode": "100644",

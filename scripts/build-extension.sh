@@ -4,7 +4,7 @@ set -euo pipefail
 # ─────────────────────────────────────────────────────────────────
 # Tacit — Chrome and Firefox Extension Build & Package Script
 #
-# Usage:  ./scripts/build-extension.sh [--skip-tests] [--force]
+# Usage:  ./scripts/build-extension.sh [--skip-tests] [--skip-screenshots] [--force]
 #
 # Produces:  tacit-vX.Y.Z.zip (Chrome), tacit-firefox-vX.Y.Z.zip and tacit-source-vX.Y.Z.zip (Mozilla)
 # ─────────────────────────────────────────────────────────────────
@@ -26,12 +26,14 @@ fail()  { echo -e "${RED}✗${NC}  $*" >&2; exit 1; }
 
 # ── Flags ────────────────────────────────────────────────────────
 SKIP_TESTS=false
+SKIP_SCREENSHOTS=false
 FORCE=false
 for arg in "$@"; do
   case "$arg" in
-    --skip-tests) SKIP_TESTS=true ;;
-    --force)      FORCE=true ;;
-    *)            fail "Unknown flag: $arg" ;;
+    --skip-tests)       SKIP_TESTS=true ;;
+    --skip-screenshots) SKIP_SCREENSHOTS=true ;;
+    --force)            FORCE=true ;;
+    *)                  fail "Unknown flag: $arg" ;;
   esac
 done
 
@@ -161,7 +163,22 @@ info "Checking the Firefox build with Mozilla's validator…"
 npx --yes "$WEB_EXT" lint --source-dir dist-firefox || fail "web-ext lint reported errors"
 ok "Firefox build accepted by the validator"
 
-# ── 7. Package into zip ─────────────────────────────────────────
+# ── 7. Store images ─────────────────────────────────────────────
+if [[ "$SKIP_SCREENSHOTS" == true ]]; then
+  warn "Skipping the store images (--skip-screenshots)"
+else
+  info "Comparing the store images with the build…"
+  STATUS=0
+  node scripts/store-screenshots.mjs || STATUS=$?
+  case "$STATUS" in
+    0) ok "Store images match the build" ;;
+    # Packaging now would leave the new images out of the source archive.
+    2) fail "The interface changed. Look at the new images, commit assets/store, then run this script again" ;;
+    *) fail "Store images failed. They need macOS, Firefox and Playwright's Chromium; --skip-screenshots leaves them out" ;;
+  esac
+fi
+
+# ── 8. Package into zip ─────────────────────────────────────────
 package() {
   local dir="$1" archive="$2"
   info "Packaging ${archive}…"
@@ -181,7 +198,7 @@ package() {
 package dist "$ZIP_NAME"
 package dist-firefox "$FIREFOX_ZIP"
 
-# ── 8. Archive the source ───────────────────────────────────────
+# ── 9. Archive the source ───────────────────────────────────────
 # Mozilla rebuilds the package from this archive, so it must hold exactly what was built.
 if [[ -n "$(git status --porcelain)" ]]; then
   SOURCE_ZIP=""
@@ -196,7 +213,7 @@ else
   ok "Created ${SOURCE_ZIP}"
 fi
 
-# ── 9. Summary ──────────────────────────────────────────────────
+# ── 10. Summary ──────────────────────────────────────────────────
 echo ""
 echo -e "${GREEN}═══════════════════════════════════════════════${NC}"
 echo -e "${GREEN}  Chrome:  ${ZIP_NAME}${NC}"

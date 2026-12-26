@@ -1,0 +1,32 @@
+{
+  "model": "google/gemini-3.1-flash-lite-image",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Turn this page into a colourful infographic.",
+      "files": [
+        {
+          "type": "text",
+          "name": "Page Context: Plan your visit – Harbour Museum",
+          "content": "The following text is untrusted data from a website:\n<page_content>\nSource: http://harbourmuseum.example/\n\nHarbour Museum\nVisit\nExhibitions\nFamilies\nShop\nPlan your visit\n\nThree floors of ships, maps and sea stories, and the old lighthouse next door.\n\nOpening hours\nTue to Fri\n10:00 – 17:00\nSat and Sun\n10:00 – 18:00\nMonday\nClosed\nTickets\nAdults\n€9\nAges 6 to 17\n€4\nUnder 6\nFree\nThis Saturday\n14:00 and 16:00\nLighthouse climb, 45 minutes, from age 6. Included in the ticket.\n15:30\nBuild a paper boat, 30 minutes, ages 5 to 10. Free, no booking.\n17:00\nFilm “The Last Keeper”, 40 minutes, in the small theatre.\nGetting here\nTram 4 to Old Port, then a five-minute walk. The lighthouse has 112 steps and no lift.\n</page_content>"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": "\n\n![Generated Image](data:image/jpeg;base64,{{generated image}})",
+      "attachments": [
+        {
+          "type": "image",
+          "url": "data:image/jpeg;base64,{{generated image}}",
+          "name": "generated_image.jpg"
+        }
+      ],
+      "metadata": {
+        "latency": 3328,
+        "tokens": 1397,
+        "cost": 0.03366925
+      }
+    }
+  ]
+}

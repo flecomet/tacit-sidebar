@@ -1,7 +1,7 @@
 {
     "name": "tacit",
     "private": true,
-    "version": "1.3.0",
+    "version": "1.3.1",
     "type": "module",
     "scripts": {
         "dev": "vite",
@@ -16,7 +16,8 @@
         "test:e2e": "vite build && playwright test --project=offline",
         "test:e2e:live": "vite build && playwright test --project=live",
         "test:e2e:encryption": "vite build && node scripts/e2e-history-encryption.mjs",
-        "test:e2e:firefox": "vite build --mode firefox && node scripts/e2e-firefox.mjs"
+        "test:e2e:firefox": "vite build --mode firefox && node scripts/e2e-firefox.mjs",
+        "screenshots:store": "vite build && vite build --mode firefox && node scripts/store-screenshots.mjs"
     },
     "dependencies": {
         "lucide-react": "^1.88.0",

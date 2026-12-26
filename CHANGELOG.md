@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-26
+
+### Fixed
+
+- **Panel blocked after an update at browser startup** - The panel waits at most 3 seconds for the background worker, then reads the history status itself. Without this limit, Send stayed disabled until the next browser restart when Chromium did not deliver messages to the updated worker
+
 ## [1.3.0] - 2026-12-26
 
 ### Added

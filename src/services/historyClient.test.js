@@ -79,6 +79,13 @@ describe('getHistoryStatus', () => {
             await expect(getHistoryStatus()).resolves.toEqual(saved);
         });
 
+        it('reads the migration status from IndexedDB when the service never answers', async () => {
+            const saved = { ...disabledHistoryStatus, phase: 'complete', enabled: true, progress: 1 };
+            await seed(saved);
+            setChrome({ runtime: { sendMessage: vi.fn(() => new Promise(() => {})) } });
+            await expect(getHistoryStatus({ timeoutMs: 20 })).resolves.toEqual(saved);
+        });
+
         it('reads the status from IndexedDB when chrome.runtime is missing', async () => {
             const saved = { ...disabledHistoryStatus, phase: 'complete', enabled: true };
             await seed(saved);
