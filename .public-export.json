@@ -23,7 +23,7 @@
     },
     "CHANGELOG.md": {
       "mode": "100644",
-      "oid": "33dd812be8239831280a0f89d2c288a3c8002c6a"
+      "oid": "5d9a7f5295fdaf818cf475f515f7d20d05f79659"
     },
     "LICENSE": {
       "mode": "100644",
@@ -91,11 +91,11 @@
     },
     "package-lock.json": {
       "mode": "100644",
-      "oid": "92673d635a370d0dc619a32aa063f4f5170bb802"
+      "oid": "d2d008bb85cf7d08962f89396f3b7b69a3d3d7fb"
     },
     "package.json": {
       "mode": "100644",
-      "oid": "8a143825ddc45acace11d53291c672e47e481c9a"
+      "oid": "470ad79d94213e1b67e7ed6af04ed033affa21b7"
     },
     "playwright.config.mjs": {
       "mode": "100644",
@@ -115,7 +115,7 @@
     },
     "public/manifest.json": {
       "mode": "100644",
-      "oid": "538332541cd4fb5798c9a1a9e3dd9a053c8ac348"
+      "oid": "7e1d3a0e227b2a70deb27dbc978d55567409d691"
     },
     "public/pdf.worker.min.js": {
       "mode": "100644",

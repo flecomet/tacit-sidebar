@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
 ### Added
 
 - **Firefox version** - Tacit runs in the sidebar of Firefox 153 or later, with the same features as in Chrome. `npm run build:firefox` builds it from the same source
