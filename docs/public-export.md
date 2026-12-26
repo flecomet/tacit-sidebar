@@ -10,6 +10,8 @@ Files added under the selected directories become publication candidates automat
 
 The generated `.public-export.json` records the file modes and content identifiers from the last exported source snapshot. It contains only selected public paths. It allows subsequent exports to compare private development and public contributions against the same baseline.
 
+`node scripts/publish-public.mjs --list` prints the selected paths. `scripts/build-extension.sh` uses it to limit the source archive for Mozilla to files that are already public.
+
 ## Synchronization
 
 The first export finds a shared ancestor in the existing histories. Later exports use the generated manifest. Unchanged source files retain public updates, including refreshed model-catalog fixtures. Source changes replace unchanged public files. A file changed differently on both sides stops publication and lists the conflicting paths. Public files outside the policy also require review before publication.
@@ -20,7 +22,7 @@ The scheduled GitHub model-catalog job remains active. Public contributions must
 
 ## Automatic publication
 
-The GitLab pipeline runs after pushes to `main` and can also be started manually. It installs dependencies, runs the tests and builds the selected public candidate before publishing. Jobs are serialized. A job whose source revision is no longer the tip of private `main` skips publication.
+The GitLab pipeline runs after pushes to `main` and can also be started manually. It installs dependencies, runs the tests and builds the Chrome and Firefox versions of the selected public candidate before publishing. Jobs are serialized. A job whose source revision is no longer the tip of private `main` skips publication.
 
 The first automatic publication completed on 12 October 2026. It passed 1,022 tests, skipped five tests, built the extension and published the selected snapshot in 119 seconds. Existing GitHub branch protections remained in place, and private documentation remained outside the public history.
 

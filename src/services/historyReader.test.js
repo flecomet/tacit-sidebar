@@ -132,6 +132,34 @@ describe('restore', () => {
     });
 });
 
+describe('batched restore', () => {
+    it('reads batched snapshots identical to single snapshots, without ids outside the request', async () => {
+        await save(serializeSession(session('a')), 'a');
+        await stage(serializeSession(session('b', 2)));
+        const units = serializeSession(session('c', 3));
+        await save(units.filter(unit => unit.kind === 'manifest'), 'c');
+        await stage(units.filter(unit => unit.kind !== 'manifest'));
+        await save(serializeSession(session('d')), 'd');
+        await repo.deleteConversation('d');
+        await save(serializeSession(session('e')), 'e');
+        const ids = ['c', 'a', 'd', 'b'];
+        const batched = await repo.getConversationSnapshots(ids);
+        expect(batched).toEqual(await Promise.all(ids.map(id => repo.getConversationSnapshot(id))));
+        expect(batched.filter(Boolean).map(snapshot => snapshot.id)).toEqual(['c', 'a', 'b']);
+    });
+
+    it('restores more conversations than one batch holds, in listing order', async () => {
+        const sources = Array.from({ length: 130 }, (_, index) => session(`s${String(index).padStart(3, '0')}`, 2));
+        for (const [index, source] of sources.entries()) {
+            if (index % 3) await save(serializeSession(source), source.id);
+            else await stage(serializeSession(source));
+        }
+        const restored = await reader.restore();
+        expect(restored.map(item => item.id)).toEqual(await reader.listConversationIds());
+        expect(byId(restored)).toEqual(byId(sources));
+    });
+});
+
 describe('verifyConversation', () => {
     it('passes on a healthy saved conversation', async () => {
         await save(serializeSession(session('s')), 's');

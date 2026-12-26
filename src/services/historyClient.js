@@ -77,13 +77,14 @@ async function readHistory(read, empty) {
     });
     if (!repository) return empty;
     try {
+        let key;
         const reader = createHistoryReader({
             repository,
-            getKey: async () => {
-                const key = await repository.getMetadata('installation-key');
-                if (!key) throw new Error('History key is missing');
-                return key;
-            },
+            // Read once: a restore decrypts thousands of records and each read is its own transaction.
+            getKey: () => key ||= repository.getMetadata('installation-key').then(value => {
+                if (!value) throw new Error('History key is missing');
+                return value;
+            }),
         });
         return await read(reader);
     } finally {

@@ -84,3 +84,50 @@ body {
         background-position: -200% 0;
     }
 }
+
+/* Two range inputs share one track, so only their thumbs may receive the pointer. */
+.range-thumb {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    pointer-events: none;
+}
+
+.range-thumb::-webkit-slider-runnable-track {
+    background: transparent;
+}
+
+.range-thumb::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--color-brand-dark);
+    border-radius: 9999px;
+    background: var(--color-brand-cyan);
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.range-thumb::-moz-range-track {
+    background: transparent;
+}
+
+.range-thumb::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--color-brand-dark);
+    border-radius: 9999px;
+    background: var(--color-brand-cyan);
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.range-thumb:focus-visible {
+    outline: 1px solid var(--color-brand-cyan);
+    outline-offset: 1px;
+}

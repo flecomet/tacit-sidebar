@@ -40,16 +40,50 @@ export const getPriceTier = (pricing) => {
     return cost < 0.01 ? 'budget' : cost < 0.10 ? 'mid' : 'high';
 };
 
+/** UTC month number (year * 12 + month) for a Unix-seconds timestamp, or null when undated. */
+const createdMonth = (m) => {
+    if (!m.created) return null;
+    const d = new Date(m.created * 1000);
+    return d.getUTCFullYear() * 12 + d.getUTCMonth();
+};
+
+// Rounded so that 0.0000001 * 1e6 and 0.1 are the same slider stop.
+const millionPrice = (perToken) => {
+    const price = parseModelPrice(perToken);
+    return price === null ? null : Number((price * 1e6).toPrecision(6));
+};
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const shortMonth = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** Numeric filters: how to read the value of a model (null when unknown) and how to print it. */
+export const RANGES = {
+    inputPrice: { value: m => millionPrice(m.pricing?.prompt), format: v => `$${Number(v.toPrecision(3))}` },
+    outputPrice: { value: m => millionPrice(m.pricing?.completion), format: v => `$${Number(v.toPrecision(3))}` },
+    context: { value: m => m.contextLength || null, format: v => compact.format(v) },
+    released: { value: createdMonth, format: v => shortMonth.format(new Date(Date.UTC(Math.floor(v / 12), v % 12))) },
+};
+
+/** Sorted distinct values of a range in the list. Sliders move between them, since prices span four orders of magnitude. */
+export const rangeStops = (models, key) =>
+    [...new Set(models.map(RANGES[key].value).filter(v => v !== null))].sort((a, b) => a - b);
+
+/** An unknown value is hidden only while a limit is set on it. */
+const inRanges = (model, ranges) => Object.entries(ranges).every(([key, [min, max]]) => {
+    const value = RANGES[key].value(model);
+    return value !== null && value >= min && value <= max;
+});
+
 const hasAll = (have, wanted) => !wanted.length || (!!have && wanted.every(x => have.includes(x)));
 
 /** A model with unknown modalities is hidden only while a filter on that dimension is on. */
-export const filterModels = (models, { input = [], output = [], vendors = [], priceTier = 'all' } = {}, provider) =>
+export const filterModels = (models, { input = [], output = [], vendors = [], priceTier = 'all', ranges = {} } = {}, provider) =>
     models.filter(m => {
         const mods = getModalities(m);
         return hasAll(mods.input, input)
             && hasAll(mods.output, output)
             && (!vendors.length || vendors.includes(getModelVendor(m, provider)))
-            && (priceTier === 'all' || getPriceTier(m.pricing) === priceTier);
+            && (priceTier === 'all' || getPriceTier(m.pricing) === priceTier)
+            && inRanges(m, ranges);
     });
 
 const rank = (x) => { const i = MODALITIES.indexOf(x); return i === -1 ? MODALITIES.length : i; };
@@ -72,13 +106,6 @@ export const filterOptions = (models, provider) => {
 };
 
 export const DEFAULT_SORT = { key: 'default', dir: 'asc' };
-
-/** UTC month number (year * 12 + month) for a Unix-seconds timestamp, or null when undated. */
-const createdMonth = (m) => {
-    if (!m.created) return null;
-    const d = new Date(m.created * 1000);
-    return d.getUTCFullYear() * 12 + d.getUTCMonth();
-};
 
 const byName = (a, b) =>
     (a.name || a.id).localeCompare(b.name || b.id, 'en', { sensitivity: 'base', numeric: true }) || a.id.localeCompare(b.id);

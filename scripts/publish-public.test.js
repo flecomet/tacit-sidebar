@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { publishPublic } from './publish-public.mjs';
+import { publicPaths, publishPublic } from './publish-public.mjs';
 
 let root, source, remote, originalConfig;
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -148,8 +148,14 @@ describe('public snapshot publication', () => {
         expect(publicFile('src/module')).toBe('Replacement file');
     });
 
-    it('does not push when candidate validation fails', () => {
-        const packageJson = { name: 'test-export', version: '1.0.0', scripts: { test: 'node -e "process.exit(1)"', build: 'node -e "process.exit(0)"' } };
+    it('lists the public files of a revision for the source archive', () => {
+        put('src/uncommitted.js', 'Not in the revision');
+        expect(publicPaths(source)).toEqual(['README.md', 'src/app.js', 'src/services/__fixtures__/models.json']);
+    });
+
+    it.each(['test', 'build', 'build:firefox'])('does not push when "%s" fails on the candidate', (failing) => {
+        const script = (name) => `node -e "process.exit(${name === failing ? 1 : 0})"`;
+        const packageJson = { name: 'test-export', version: '1.0.0', scripts: { test: script('test'), build: script('build'), 'build:firefox': script('build:firefox') } };
         put('package.json', JSON.stringify(packageJson));
         put('package-lock.json', JSON.stringify({ name: 'test-export', version: '1.0.0', lockfileVersion: 3, packages: { '': { name: 'test-export', version: '1.0.0' } } }));
         commit();

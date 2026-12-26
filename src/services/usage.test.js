@@ -16,6 +16,12 @@ describe('computeCost', () => {
     it('keeps a reported cost of 0 (free model)', () => expect(computeCost({ cost: 0 }, PRICES)).toBe(0));
     it('estimates from per-token prices', () =>
         expect(computeCost({ input_tokens: 1000, output_tokens: 500 }, PRICES)).toBeCloseTo(0.0105, 10));
+    // Usage measured for one image of Nano Banana 2 Lite; OpenRouter billed 0.0336 USD for its 1,120 image tokens.
+    it('prices the image tokens of a reply apart from its text tokens', () =>
+        expect(computeCost({ input_tokens: 15, output_tokens: 1395, output_image_tokens: 1120 },
+            { prompt: '0.00000025', completion: '0.0000015', image_output: '0.00003' })).toBeCloseTo(0.03401625, 10));
+    it('returns null for image tokens without an image price', () =>
+        expect(computeCost({ input_tokens: 15, output_tokens: 1395, output_image_tokens: 1120 }, PRICES)).toBeNull());
     it('returns null without prices', () => expect(computeCost({ input_tokens: 1 }, undefined)).toBeNull());
     it('returns null for router placeholder prices (-1)', () =>
         expect(computeCost({ input_tokens: 1, output_tokens: 1 }, { prompt: '-1', completion: '-1' })).toBeNull());

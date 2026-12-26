@@ -8,11 +8,13 @@ import { getModelCategory } from '../services/modelService';
 import { supportsImageInput } from '../services/modelCatalog';
 import ModelPicker from './ModelPicker';
 import { sessionCost, formatCost } from '../services/usage';
+import ReasoningSelect from './ReasoningSelect';
 import { WEB_SEARCH_PREFIX } from '../services/searchIntent';
 
 export default function ChatInput({
     onSend, onStop, onUpload, onReadPage, isLoading, disabled, providerMode, activeProvider,
     catalogStatus = 'ready', catalogError = '', onRefreshModels, onOpenSettings, attachmentsPending = false,
+    webSearchEnabled = false, onWebSearchChange, messageBoxRef,
 }) {
     const { model, availableModels, messages } = useChatStore();
     const chatCost = sessionCost(messages);
@@ -25,7 +27,8 @@ export default function ChatInput({
     const input = draft;
     const setInput = setDraft;
 
-    const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+    const ownRef = useRef(null);
+    const textareaRef = messageBoxRef ?? ownRef;
 
     // Prompt picker state
     const { savedPrompts, updatePrompt, deletePrompt } = usePromptsStore();
@@ -42,9 +45,9 @@ export default function ChatInput({
     // Disable web search for free models
     useEffect(() => {
         if (isFreeModel && webSearchEnabled) {
-            setWebSearchEnabled(false);
+            onWebSearchChange(false);
         }
-    }, [isFreeModel, webSearchEnabled]);
+    }, [isFreeModel, webSearchEnabled, onWebSearchChange]);
 
     const handleSend = async () => {
         if (!input.trim()) return;
@@ -145,8 +148,6 @@ export default function ChatInput({
         ? ".pdf,.txt,.js,.md,.json,.ts,.py,.png,.jpg,.jpeg,.webp"
         : ".pdf,.txt,.js,.md,.json,.ts,.py";
 
-    const textareaRef = useRef(null);
-
     // Auto-resize textarea
     const adjustHeight = () => {
         const textarea = textareaRef.current;
@@ -218,7 +219,7 @@ export default function ChatInput({
                 {/* Web Search Toggle (Supported by OpenRouter, OpenAI, Anthropic, Google, and Local) */}
                 {['openrouter', 'openai', 'anthropic', 'google', 'local'].includes(activeProvider) && (
                     <button
-                        onClick={() => !isFreeModel && setWebSearchEnabled(!webSearchEnabled)}
+                        onClick={() => !isFreeModel && onWebSearchChange(!webSearchEnabled)}
                         disabled={disabled || isFreeModel}
                         className={`p-2 cursor-pointer transition-colors flex items-center gap-1 ${webSearchEnabled ? 'text-brand-cyan hover:text-cyan-400' : 'text-gray-400 hover:text-gray-200 disabled:text-gray-600'}`}
                         title={isFreeModel ? "Unavailable for free models" : (webSearchEnabled ? "Web search allowed when needed. Accept the prefix to request a search." : "Enable Web Search")}
@@ -227,6 +228,8 @@ export default function ChatInput({
                         <Globe size={20} className={isFreeModel ? "opacity-50" : ""} />
                     </button>
                 )}
+
+                <ReasoningSelect provider={activeProvider} model={activeModelObj} disabled={disabled} />
 
                 <ModelPicker providerMode={providerMode} activeProvider={activeProvider}
                     catalogStatus={catalogStatus} catalogError={catalogError}

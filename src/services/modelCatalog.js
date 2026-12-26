@@ -87,6 +87,7 @@ export const normalizeAnthropic = (data) => (data.data || [])
         contextLength: m.max_input_tokens ?? null,
         maxOutputTokens: m.max_tokens ?? null,
         supportsImages: m.capabilities?.image_input?.supported ?? null,
+        capabilities: m.capabilities,
     }))
     .sort(byNewest);
 
@@ -99,6 +100,7 @@ export const normalizeGoogle = (models) => models
         contextLength: m.inputTokenLimit ?? null,
         maxOutputTokens: m.outputTokenLimit ?? null,
         supportsImages: null,
+        thinking: m.thinking === true,
     }))
     .filter(m => !GOOGLE_NON_CHAT.test(m.id));
 

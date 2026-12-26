@@ -97,4 +97,52 @@ describe('chatService Google Provider', () => {
         const res = await chatService.sendMessage({ ...mockParams, options: {} });
         expect(res.usage).toEqual({ input_tokens: 12, output_tokens: 8, total_tokens: 20 });
     });
+
+    it('reports the image tokens, which have their own price', async () => {
+        global.fetch.mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve({
+                candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/jpeg', data: 'QUJD' } }] } }],
+                usageMetadata: { promptTokenCount: 15, candidatesTokenCount: 1395, totalTokenCount: 1410, candidatesTokensDetails: [{ modality: 'IMAGE', tokenCount: 1120 }] },
+            }),
+        });
+        const res = await chatService.sendMessage({ ...mockParams, options: {} });
+        expect(res.usage).toEqual({ input_tokens: 15, output_tokens: 1395, output_image_tokens: 1120, total_tokens: 1410 });
+    });
+
+    const replyWith = (candidate) => global.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({ candidates: [candidate], usageMetadata: {} }) });
+
+    it('leaves the reasoning parts out of the reply', async () => {
+        replyWith({ content: { parts: [{ text: '*   Question\n    *   Constraint', thought: true }, { text: 'The answer' }, { text: ' is 4.' }] } });
+        expect((await chatService.sendMessage(mockParams)).content).toBe('The answer is 4.');
+    });
+
+    it('returns a generated image in the text and as an attachment', async () => {
+        replyWith({ content: { parts: [{ text: 'Here it is.' }, { inlineData: { mimeType: 'image/jpeg', data: 'QUJD' }, thoughtSignature: 'sig' }] } });
+        const res = await chatService.sendMessage(mockParams);
+        expect(res.content).toBe('Here it is.\n\n![Generated Image](data:image/jpeg;base64,QUJD)');
+        expect(res.attachments).toEqual([{ type: 'image', url: 'data:image/jpeg;base64,QUJD', name: 'generated_image.jpg' }]);
+    });
+
+    it.each([
+        ['a blocked reply without content', { finishReason: 'SAFETY' }, 'SAFETY'],
+        ['a reply with reasoning only', { finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'Hmm', thought: true }] } }, 'MAX_TOKENS'],
+    ])('reports %s as an error', async (_, candidate, reason) => {
+        replyWith(candidate);
+        await expect(chatService.sendMessage(mockParams)).rejects.toThrow(reason);
+    });
+
+    it('sends an earlier generated image as an image part, not as base64 text', async () => {
+        replyWith({ content: { parts: [{ text: 'ok' }] } });
+        await chatService.sendMessage({ ...mockParams, messages: [
+            { role: 'user', content: 'Draw a circle' },
+            { role: 'assistant', content: 'Done.\n\n![Generated Image](data:image/png;base64,QUJD)' },
+            { role: 'user', content: 'Make it blue' },
+        ] });
+        const { contents } = JSON.parse(global.fetch.mock.calls[0][1].body);
+        expect(contents[1]).toEqual({ role: 'model', parts: [
+            { text: 'Done.' },
+            { inline_data: { mime_type: 'image/png', data: 'QUJD' }, thought_signature: 'skip_thought_signature_validator' },
+        ] });
+    });
 });

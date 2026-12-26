@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ChatInput from './ChatInput';
@@ -9,8 +10,13 @@ vi.mock('../store/useChatStore', () => ({
 }));
 
 const PREFIX = 'Search the web for current sources: ';
+// The panel holds the state of the web search button.
+const Panel = (props) => {
+    const [enabled, setEnabled] = useState(false);
+    return <ChatInput activeProvider="local" providerMode="local" webSearchEnabled={enabled} onWebSearchChange={setEnabled} {...props} />;
+};
 const renderInput = (onSend = vi.fn().mockResolvedValue(true)) => {
-    render(<ChatInput activeProvider="local" providerMode="local" onSend={onSend} />);
+    render(<Panel onSend={onSend} />);
     fireEvent.click(screen.getByRole('button', { name: 'Enable Web Search' }));
     return onSend;
 };

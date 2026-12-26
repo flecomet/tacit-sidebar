@@ -49,11 +49,17 @@ test.describe('OpenRouter image generation', () => {
         const sent = [];
         page.on('request', r => { if (r.method() === 'POST' && /chat\/completions/.test(r.url())) sent.push(r.postDataJSON()); });
         await ui.addKey('OpenRouter', env.VITE_OPENROUTER_IMAGE_API_KEY, { label: 'global' });
-        const name = model('IMAGE', 'Google: Nano Banana 2 (Gemini 3.1 Flash Image)');
-        await ui.pickModel('Flash Image', name);
+        const name = model('IMAGE', 'Google: Nano Banana 2 Lite (Gemini 3.1 Flash Lite Image)');
+        await ui.pickModel(name, name);
         await ui.send('Generate a small image of a plain red circle on a white background.');
         await expect(ui.reply(0).locator('img')).toHaveCount(1, { timeout: 120000 });
         expect(sent[0].modalities).toEqual(['image', 'text']);
+        await ui.send('Make the circle blue.');
+        await expect(ui.reply(1).locator('img')).toHaveCount(1, { timeout: 120000 });
+        expect(sent[1].messages[2].content.map(part => part.type)).toEqual(['text', 'image_url']);
+        test.info().annotations.push({ type: 'cost', description: await page.getByTestId('chat-cost').textContent() });
+        console.log('OpenRouter, two images:', await page.getByTestId('chat-cost').textContent());
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/openrouter-image.png` });
     });
 });
 
@@ -73,6 +79,59 @@ async function lowGeminiThinking(context, usage) {
         await route.fulfill({ response, json });
     });
 }
+
+test.describe('Google replies', () => {
+    test.skip(!env.VITE_GOOGLE_API_KEY, 'VITE_GOOGLE_API_KEY missing');
+    test.beforeEach(({ extension: { ui } }) => ui.addKey('google', env.VITE_GOOGLE_API_KEY));
+
+    test('Gemma shows its answer without its reasoning', async ({ extension: { ui } }) => {
+        await ui.pickModel('gemma', model('GEMMA', 'Gemma 4 31B IT'));
+        await ui.send('Reply with exactly the word PONG and nothing else.');
+        await expect(ui.reply(0)).toContainText('PONG', { timeout: 90000 });
+        expect(await ui.reply(0).locator('.prose').innerText()).toBe('PONG');
+    });
+
+    test('renders a generated image and edits it in the next message', async ({ extension: { page, ui } }) => {
+        const sent = [];
+        page.on('request', r => { if (r.url().includes(':generateContent')) sent.push(r.postDataJSON()); });
+        const name = model('GOOGLE_IMAGE', 'Nano Banana 2 Lite');
+        await ui.pickModel(name, name);
+        await ui.send('Generate a small image of a plain red circle on a white background.');
+        await expect(ui.reply(0).locator('img')).toHaveCount(1, { timeout: 120000 });
+        await ui.send('Make the circle blue.');
+        await expect(ui.reply(1).locator('img')).toHaveCount(1, { timeout: 120000 });
+        expect(sent[1].contents[1].parts.some(p => p.inline_data)).toBe(true);
+        // Two images of 1,120 tokens at 30 USD per million; without the image price the chat showed about 0.004 USD.
+        const cost = await page.getByTestId('chat-cost').textContent();
+        console.log('Google, two images:', cost);
+        expect(Number(cost.split('$')[1])).toBeGreaterThan(0.06);
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/google-image.png` });
+    });
+});
+
+test('each direct provider accepts every reasoning level the panel offers', async ({ extension: { page, ui } }) => {
+    test.setTimeout(600000);
+    const refused = [];
+    const tried = [];
+    page.on('response', r => { if (r.request().method() === 'POST' && r.status() >= 400) refused.push(`${r.status()} ${r.request().postData().slice(-160)}`); });
+    for (const c of direct) {
+        if (!env[c.key]) continue;
+        await ui.addKey(c.provider, env[c.key]);
+        await ui.newChat();
+        await ui.pickModel(c.search, c.name);
+        const select = page.getByRole('combobox', { name: 'Reasoning level' });
+        const levels = await select.locator('option').evaluateAll(options => options.map(o => o.value));
+        for (const [n, level] of levels.entries()) {
+            await select.selectOption(level);
+            await ui.send('Reply with exactly the word PONG and nothing else.');
+            await expect(ui.reply(n)).toContainText('PONG', { timeout: 90000 });
+            tried.push(`${c.provider}:${level || 'default'}`);
+        }
+    }
+    test.info().annotations.push({ type: 'levels', description: tried.join(' ') });
+    console.log(tried.join(' '));
+    expect(refused).toEqual([]);
+});
 
 for (const c of direct) {
     test(`${c.provider} direct key answers text`, async ({ extension: { ui, context } }) => {

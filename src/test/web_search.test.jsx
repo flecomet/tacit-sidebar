@@ -168,15 +168,21 @@ describe('Web Search Integration', () => {
         });
 
         it('should toggle web search state on click', () => {
-            render(
-                <ChatInput
-                    onSend={mockOnSend}
-                    onUpload={mockOnUpload}
-                    onReadPage={mockOnReadPage}
-                    isLoading={false}
-                    activeProvider="openrouter"
-                />
-            );
+            const Panel = () => {
+                const [enabled, setEnabled] = React.useState(false);
+                return (
+                    <ChatInput
+                        onSend={mockOnSend}
+                        onUpload={mockOnUpload}
+                        onReadPage={mockOnReadPage}
+                        isLoading={false}
+                        activeProvider="openrouter"
+                        webSearchEnabled={enabled}
+                        onWebSearchChange={setEnabled}
+                    />
+                );
+            };
+            render(<Panel />);
 
             const toggleBtn = screen.getByTitle('Enable Web Search');
             fireEvent.click(toggleBtn);

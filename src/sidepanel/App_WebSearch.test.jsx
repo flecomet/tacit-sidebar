@@ -89,16 +89,8 @@ describe('App Web Search Integration', () => {
         useChatStore.setState({ webSearchConfig: { ...useChatStore.getState().webSearchConfig, provider } });
         render(<App />);
 
-        // 1. Enable Web Search (assuming a toggle exists or we can mock it)
-        // Since the toggle is inside ChatInput and reflects the `options` passed to sendMessage,
-        // we can trigger the search via the UI.
-
-        // Find Web Search Toggle in ChatInput and Click it
-        // The toggle has title "Enable Web Search" or similar
+        // 1. Turn web search on; it is off when the panel opens
         const toggleBtn = screen.getByTitle('Enable Web Search');
-        // Initially it might be off. Clicking it should toggle it on.
-        // Actually, let's check its state. The button appearance changes.
-        // Let's assume default is off. Click to turn on.
         fireEvent.click(toggleBtn);
 
         // 2. Type Message
@@ -123,5 +115,31 @@ describe('App Web Search Integration', () => {
                 })
             );
         });
+    });
+
+    it('an edited message follows the web search button at the time it is sent again', async () => {
+        render(<App />);
+        await waitFor(() => expect(useChatStore.getState().historyLoaded).toBe(true));
+        const lastOptions = () => chatService.sendMessage.mock.calls.at(-1)[0].options;
+        const editFirst = async (text, calls) => {
+            fireEvent.click(screen.getAllByTitle('Edit message')[0]);
+            fireEvent.change(screen.getAllByRole('textbox').find(box => box.value.startsWith('question')), { target: { value: text } });
+            fireEvent.click(screen.getByTitle('Regenerate response'));
+            await waitFor(() => expect(chatService.sendMessage).toHaveBeenCalledTimes(calls));
+            await screen.findByText('AI Response');
+        };
+
+        fireEvent.change(screen.getByPlaceholderText('Ask... (type / for prompts)'), { target: { value: 'question' } });
+        fireEvent.click(screen.getByRole('button', { name: /send/i }));
+        await screen.findByText('AI Response');
+        expect(lastOptions().webSearch).toBe(false);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Enable Web Search' }));
+        await editFirst('question 2', 2);
+        expect(lastOptions()).toMatchObject({ webSearch: true, webSearchConfig: { apiKey: 'test-search-key' } });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Disable Web Search' }));
+        await editFirst('question 3', 3);
+        expect(lastOptions().webSearch).toBe(false);
     });
 });

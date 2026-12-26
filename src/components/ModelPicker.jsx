@@ -3,9 +3,10 @@ import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { ChevronDown, Star, Plus, Minus, ArrowUp, ArrowDown } from 'lucide-react';
 import { useChatStore } from '../store/useChatStore';
 import { getActiveKey } from '../store/apiKeys';
-import { filterModels, filterOptions, groupByReleaseMonth, formatPrice, sortModels, DEFAULT_SORT } from '../services/modelFilters';
+import RangeSlider from './RangeSlider';
+import { filterModels, filterOptions, groupByReleaseMonth, formatPrice, getReferenceCost, rangeStops, sortModels, DEFAULT_SORT, RANGES } from '../services/modelFilters';
 
-const NO_FILTERS = { input: [], output: [], vendors: [], priceTier: 'all' };
+const NO_FILTERS = { input: [], output: [], vendors: [], priceTier: 'all', ranges: {} };
 // [filter field, button label, filterOptions field]
 const FACETS = [['input', 'Input', 'inputs'], ['output', 'Output', 'outputs'], ['vendors', 'Provider', 'vendors']];
 // One active tier at a time, so price has its own facet branch instead of a multi-value FACETS entry.
@@ -13,7 +14,13 @@ const PRICE_TIERS = [
     ['all', 'All'], ['free', 'Free'], ['budget', 'Budget'],
     ['mid', 'Mid'], ['high', 'High'], ['unknown', 'Unknown'],
 ];
-// Sort keys in display order. 'price' appears only for OpenRouter (the only catalogue with prices).
+// [facet, button label, [range key, slider label] pairs]. The price facet also holds the tiers.
+const RANGE_FACETS = [
+    ['price', 'Price', [['inputPrice', 'Input price per million tokens'], ['outputPrice', 'Output price per million tokens']]],
+    ['context', 'Context', [['context', 'Context size in tokens']]],
+    ['released', 'Released', [['released', 'Release month']]],
+];
+// Sort keys in display order. 'price' appears only when the catalogue has prices.
 const SORT_OPTIONS = [['default', 'Default'], ['price', 'Price'], ['released', 'Released'], ['name', 'Name']];
 // The first direction when a key is picked: cheapest first, newest first, A to Z.
 const FIRST_DIR = { price: 'asc', released: 'desc', name: 'asc' };
@@ -25,6 +32,7 @@ const MESSAGES = {
     missingKey: 'Add an OpenRouter API key to load available models.',
     loading: 'Loading available models…',
     failed: 'Could not load models allowed by your OpenRouter settings.',
+    localFailed: 'Could not load models from the local server.',
     empty: 'No models available with your current OpenRouter settings.',
     // Describes the returned catalogue; it does not diagnose why OpenRouter left free models out.
     noFree: 'No free models available with your current OpenRouter settings.',
@@ -53,7 +61,7 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
     const {
         model, setModel, availableModels, favorites, toggleFavorite,
         apiKeys, activeKeyId, setActiveApiKey,
-        modelSort, setModelSort, favoritesFirst, setFavoritesFirst,
+        modelSort, setModelSort,
     } = useChatStore();
 
     const [modelInput, setModelInput] = useState(model || '');
@@ -72,9 +80,12 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
     // the direction must be valid, or the picker falls back to the default order.
     const storedDir = modelSort?.dir === 'asc' || modelSort?.dir === 'desc' ? modelSort.dir : null;
     const storedKey = storedDir && SORT_OPTIONS.some(([key]) => key === modelSort?.key) ? modelSort.key : 'default';
-    const sortKey = storedKey === 'price' && !isOpenRouter ? 'default' : storedKey;
+    // Safety net: list only the models of the current mode.
+    const modeModels = availableModels.filter(m => isLocal ? m._category === 'Local' : m._category !== 'Local');
+    const hasPrices = isOpenRouter || (!isLocal && modeModels.some(m => getReferenceCost(m.pricing) !== null));
+    const sortKey = storedKey === 'price' && !hasPrices ? 'default' : storedKey;
     const sort = sortKey === 'default' ? DEFAULT_SORT : { key: sortKey, dir: storedDir };
-    const sortOptions = SORT_OPTIONS.filter(([key]) => key !== 'price' || isOpenRouter);
+    const sortOptions = SORT_OPTIONS.filter(([key]) => key !== 'price' || hasPrices);
     const keys = isLocal ? [] : (apiKeys?.[activeProvider] || []);
     const activeKey = isLocal ? null : getActiveKey({ apiKeys, activeKeyId }, activeProvider);
 
@@ -91,11 +102,13 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
 
     const activeModel = availableModels.find(m => m.id === model);
     const currentName = activeModel ? (activeModel.name || activeModel.id) : (model || '');
+    // The search box is left alone while the list is open, so a model selected meanwhile is shown on closing.
+    useEffect(() => {
+        if (!isDropdownOpen && !modelInput) setModelInput(currentName);
+    }, [isDropdownOpen]);
     const term = modelInput.trim().toLowerCase();
     const showAll = term === currentName.toLowerCase();
 
-    // Safety net: list only the models of the current mode.
-    const modeModels = availableModels.filter(m => isLocal ? m._category === 'Local' : m._category !== 'Local');
     const options = filterOptions(modeModels, activeProvider);
     const filtered = filterModels(modeModels, filters, activeProvider);
     const matchesSearch = (m) => showAll || (m.name || m.id).toLowerCase().includes(term) || m.id.toLowerCase().includes(term);
@@ -103,9 +116,8 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
     const others = filtered.filter(m => m.id !== model); // the selected model is shown in the footer
     // Sorting runs after filtering and search, so facet counts (computed from modeModels) do not change.
     // The search text narrows the whole list, including pinned favorites.
-    const pinned = favoritesFirst && !isLocal;
-    const favs = pinned ? sortModels(others.filter(m => favorites.includes(m.id) && matchesSearch(m)), sort) : [];
-    const rest = others.filter(m => (!pinned || !favorites.includes(m.id)) && matchesSearch(m));
+    const favs = sortModels(others.filter(m => favorites.includes(m.id) && matchesSearch(m)), sort);
+    const rest = others.filter(m => !favorites.includes(m.id) && matchesSearch(m));
     const sortedLabel = `Sorted by ${SORT_WORDS[sort.key]}`;
     // Release dates keep the month headers and their within-month tie order; price and name use one flat group.
     const groups = [
@@ -116,13 +128,29 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
                     : sort.key === 'released' ? groupByReleaseMonth(rest, sort.dir)
                         : [{ label: sortedLabel, models: sortModels(rest, sort) }]),
     ];
-    const hasFilters = filters.input.length + filters.output.length + filters.vendors.length > 0 || filters.priceTier !== 'all';
+    const hasFilters = filters.input.length + filters.output.length + filters.vendors.length > 0 || filters.priceTier !== 'all'
+        || Object.keys(filters.ranges).length > 0;
     const facets = FACETS.filter(([field, , optionField]) =>
         options[optionField].length > 0 && (field !== 'vendors' || options.vendors.length > 1));
+    const rangeFacets = RANGE_FACETS.map(([facet, label, sliders]) => ({
+        facet, label, sliders: sliders.map(([key, name]) => ({ key, name, stops: rangeStops(modeModels, key) })).filter(s => s.stops.length > 1),
+    })).filter(({ facet, sliders }) => facet === 'price' ? hasPrices : sliders.length > 0);
+    const openRange = rangeFacets.find(({ facet }) => facet === openFacet);
+    const setRange = (key, range) => setFilters(previous => {
+        const { [key]: _previous, ...others } = previous.ranges;
+        return { ...previous, ranges: range ? { ...others, [key]: range } : others };
+    });
     const tierLabel = PRICE_TIERS.find(([value]) => value === filters.priceTier)[1];
     const tierCount = (value) => value === 'all' ? modeModels.length : options.priceTiers[value];
 
     const isReady = catalogStatus === 'ready';
+
+    // A local server is often started after the panel, and nothing announces it.
+    // A model typed by hand is kept: a new discovery would clear it.
+    useEffect(() => {
+        if (isDropdownOpen && isLocal && !model && catalogStatus !== 'loading' && modeModels.length === 0) onRefreshModels?.();
+    }, [isDropdownOpen]);
+
     // Catalogue-wide OpenRouter state, in precedence order. Filters and search cannot change it.
     const catalogNotice = !isOpenRouter ? ''
         : catalogStatus === 'missing-key' ? MESSAGES.missingKey
@@ -143,7 +171,8 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
 
     let listNotice = catalogNotice || (catalogStatus === 'loading' ? MESSAGES.loading : '');
     if (!listNotice && groups.length === 0) {
-        listNotice = !isOpenRouter ? 'No models found'
+        listNotice = isLocal && catalogStatus === 'error' ? MESSAGES.localFailed
+            : !isOpenRouter && !hasFilters ? 'No models found'
             // The selected model may be the only match; the footer already shows it.
             : isInFilters && matchesSearch(activeModel) ? ''
                 : filters.priceTier === 'free' && options.priceTiers.free === 0 ? MESSAGES.noFree
@@ -152,10 +181,11 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
     const chooseNotice = isOpenRouter && !catalogNotice && !model ? MESSAGES.choose : '';
     const closedNotice = catalogNotice || chooseNotice;
 
+    const isFailure = (text) => text === MESSAGES.failed || text === MESSAGES.localFailed;
     const noticeActions = (text) => (
         <>
-            {text === MESSAGES.failed && onRefreshModels && <ActionButton onClick={onRefreshModels}>Retry</ActionButton>}
-            {text === MESSAGES.failed && onOpenSettings && <ActionButton onClick={onOpenSettings}>Open settings</ActionButton>}
+            {isFailure(text) && onRefreshModels && <ActionButton onClick={onRefreshModels}>Retry</ActionButton>}
+            {isFailure(text) && onOpenSettings && <ActionButton onClick={onOpenSettings}>Open settings</ActionButton>}
             {/* Search text stays: only the facet filters are cleared. */}
             {text === MESSAGES.noMatch && hasFilters && <ActionButton onClick={() => setFilters(NO_FILTERS)}>Clear filters</ActionButton>}
         </>
@@ -306,7 +336,7 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
             )}
 
             {isDropdownOpen && (
-                <div style={{ left: popoverBox.left, width: popoverBox.width }} className="absolute bottom-full mb-1 max-h-96 bg-brand-card border border-brand-border rounded-sm shadow-lg flex flex-col overflow-hidden">
+                <div style={{ left: popoverBox.left, width: popoverBox.width }} className="absolute bottom-full mb-1 max-h-[min(32rem,70vh)] bg-brand-card border border-brand-border rounded-sm shadow-lg flex flex-col overflow-hidden">
                     <div className="shrink-0 p-2 space-y-1.5 border-b border-brand-border">
                         {keys.length > 1 && (
                             <div className="flex items-center gap-1 flex-wrap" data-testid="key-switch">
@@ -326,12 +356,13 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
                                         {label}{filters[field].length ? ` (${filters[field].length})` : ''} ▾
                                     </Chip>
                                 ))}
-                                {isOpenRouter && (
-                                    <Chip active={openFacet === 'price' || filters.priceTier !== 'all'} title={PRICE_REFERENCE}
-                                        onClick={() => setOpenFacet(openFacet === 'price' ? null : 'price')}>
-                                        Price{filters.priceTier !== 'all' ? `: ${tierLabel}` : ''} ▾
+                                {rangeFacets.map(({ facet, label, sliders }) => (
+                                    <Chip key={facet} title={facet === 'price' ? PRICE_REFERENCE : undefined}
+                                        active={openFacet === facet || (facet === 'price' && filters.priceTier !== 'all') || sliders.some(({ key }) => filters.ranges[key])}
+                                        onClick={() => setOpenFacet(openFacet === facet ? null : facet)}>
+                                        {label}{facet === 'price' && filters.priceTier !== 'all' ? `: ${tierLabel}` : ''} ▾
                                     </Chip>
-                                )}
+                                ))}
                                 {hasFilters && (
                                     <button type="button" onMouseDown={keepFocus} onClick={() => setFilters(NO_FILTERS)}
                                         className="text-[10px] text-brand-cyan hover:underline">
@@ -342,16 +373,23 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
                                 {isOpenRouter && onRefreshModels && <ActionButton onClick={onRefreshModels}>Refresh models</ActionButton>}
                             </div>
                         )}
-                        {!isReady ? null : openFacet === 'price' ? (
-                            <div role="group" aria-label="Price tier" className="flex items-center gap-1 flex-wrap">
+                        {!isReady ? null : openRange ? (
+                            <>
+                            {openRange.facet === 'price' && <div role="group" aria-label="Price tier" className="flex items-center gap-1 flex-wrap">
                                 {PRICE_TIERS.map(([value, label]) => (
                                     <Chip key={value} active={filters.priceTier === value}
                                         onClick={() => setFilters(previous => ({ ...previous, priceTier: value }))}>
                                         {label} ({tierCount(value)})
                                     </Chip>
                                 ))}
-                            </div>
-                        ) : openFacet && (
+                            </div>}
+                            {openRange.sliders.map(({ key, name, stops }) => (
+                                <RangeSlider key={key} label={name} stops={stops} value={filters.ranges[key]} format={RANGES[key].format}
+                                    hiddenCount={filters.ranges[key] ? modeModels.filter(m => RANGES[key].value(m) === null).length : 0}
+                                    onChange={(range) => setRange(key, range)} />
+                            ))}
+                            </>
+                        ) : FACETS.some(([field]) => field === openFacet) && (
                             <div className="flex items-center gap-1 flex-wrap">
                                 {options[FACETS.find(([field]) => field === openFacet)[2]].map(value => (
                                     <Chip key={value} active={filters[openFacet].includes(value)}
@@ -375,11 +413,6 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
                                         </Chip>
                                     );
                                 })}
-                                {!isLocal && (
-                                    <Chip active={favoritesFirst} onClick={() => setFavoritesFirst(!favoritesFirst)}>
-                                        Favorites first
-                                    </Chip>
-                                )}
                                 <span className="sr-only" aria-live="polite">{sortAnnouncement}</span>
                             </div>
                         )}
@@ -388,7 +421,7 @@ export default function ModelPicker({ providerMode, activeProvider, catalogStatu
                     {listNotice ? (
                         <div className="p-3 text-gray-500 text-xs text-center space-y-1">
                             <p className={isOpenRouter ? '' : 'italic'}>{listNotice}</p>
-                            {listNotice === MESSAGES.failed && catalogError && (
+                            {isFailure(listNotice) && catalogError && (
                                 <p className="text-[10px] wrap-break-word">{catalogError}</p>
                             )}
                             <div className="flex justify-center flex-wrap gap-x-2">{noticeActions(listNotice)}</div>

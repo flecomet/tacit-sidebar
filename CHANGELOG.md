@@ -9,17 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Firefox version** - Tacit runs in the sidebar of Firefox 153 or later, with the same features as in Chrome. `npm run build:firefox` builds it from the same source
 - **Optional history encryption** - Encrypt conversation titles, messages, metadata, and attachments locally with automatic unlocking. Migration resumes in the background after interruption. The progress ring becomes a shield only after verification and legacy-value cleanup. Drafts and saved instructions remain outside its scope; the installation key does not protect against browser-profile recovery.
 - **Brave Search** - Local models can use Brave as their web search provider. Select Brave in the local search settings and save a Brave Search API key. The key is stored encrypted, and search requests go directly to Brave.
 - **LM Studio web search through MCP** - Optional setting for LM Studio 0.4.0 or newer. When enabled, web-search messages go to LM Studio's native chat endpoint (`/api/v1/chat`) with an MCP search server you name (an mcp.json server such as `mcp/my-search`, or a remote MCP URL). Tool calls are shown under the reply. If the endpoint is not available, Tacit falls back to the built-in Google, SerpApi or Serper search
 
+- **Reasoning level** - A brain icon beside the model picker sets how much the selected model reasons, for OpenRouter, OpenAI, Anthropic and Google. It lists only the levels that the model accepts, and Default leaves the provider's setting. The choice is saved per model
+- **New chat shortcut** - `Cmd+Shift+O` on a Mac, or `Ctrl+Shift+O` elsewhere, opens a new chat while the sidebar has the focus
+- **Range filters in the model picker** - Sliders with a lower and an upper limit for input price, output price, context size and release month
+
 ### Changed
 
+- **Favorites always on top** - The model picker lists favorites above the other models, also for local models. The "Favorites first" switch is removed
+- **Price filter for every cloud provider** - The price filter and the sort by price are available for OpenAI, Anthropic and Google when prices are known
 - **Extension name** - The extension is now named "Tacit – Private AI Sidebar for Local & Cloud Models" (previously "Tacit: Privacy-First AI Sidebar (OpenRouter, Local, OpenAI, Claude, Gemini)")
 - **Model catalog refresh** - The model catalog refresh workflow now runs every 8 hours instead of weekly on Mondays
 
 ### Fixed
 
+- **Reasoning shown in Google replies** - Replies from Gemma and other Google models no longer start with the model's reasoning
+- **Blank image replies from Google** - Images generated with a Google key are displayed, and the next message can ask for a change. A Google reply without content is now reported as an error with its reason
+- **Cost of Google images** - The cost of an image generated with a Google key uses the price of image tokens. It was shown about 16 times too low for Nano Banana 2 Lite
+- **Messages after a generated image** - The image goes back to OpenRouter, OpenAI and Anthropic as an image. It was sent as text, about 174,000 tokens, which some models refused
+- **Web search in edited messages** - An edited message follows the web search button. It was always sent without web search
+- **Code blocks wider than the message** - A code block without a language scrolls inside the bubble
+- **Local models refused by Ollama** - Requests to `localhost` and `127.0.0.1` no longer carry the extension's `Origin` header, so Ollama answers without the `OLLAMA_ORIGINS` setting. The rule only applies to requests sent by the extension
+- **Local models missing when the server starts after the panel** - Opening the model picker requests the list again when it is missing. A failed request is now named as such, with a Retry button, instead of "No models found"
+- **Empty replies from local models with web search** - The request now declares the search tool. LM Studio dropped the model's search call without this declaration, and the panel showed a blank message. A local reply without text is now reported as an error
+- **History kept when the panel closes while it opens** - The panel no longer writes its settings before it has read the saved ones. In Firefox, closing the sidebar in that instant replaced the saved history and API keys with the defaults. A saved value that cannot be read is left in place, and the panel shows the error with a Retry button
+- **History buttons in a narrow panel** - The close and delete buttons stay visible when the panel is narrower than 256 px
 - **Attachments sent too early** - Send stays disabled while an attached file or page is being read, so a message sent during that time no longer goes out without it
 
 ### Dependencies

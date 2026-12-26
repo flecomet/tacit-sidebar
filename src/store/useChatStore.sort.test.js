@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useChatStore } from './useChatStore';
 
-describe('persisted sort and favorites-first', () => {
+describe('persisted sort and reasoning levels', () => {
     const { version, migrate, partialize, merge } = useChatStore.persist.getOptions();
 
     beforeEach(() => {
-        useChatStore.setState({ modelSort: { key: 'default', dir: 'asc' }, favoritesFirst: false });
+        useChatStore.setState({ modelSort: { key: 'default', dir: 'asc' }, reasoningLevels: {} });
     });
 
     it('is stored at schema version 5', () => {
@@ -15,7 +15,6 @@ describe('persisted sort and favorites-first', () => {
     it('defaults older saved state to the default order', () => {
         const migrated = migrate({ model: 'x', favorites: [] }, 4);
         expect(migrated.modelSort).toEqual({ key: 'default', dir: 'asc' });
-        expect(migrated.favoritesFirst).toBe(false);
     });
 
     it('keeps a sort choice that is already saved at version 5', () => {
@@ -23,31 +22,33 @@ describe('persisted sort and favorites-first', () => {
     });
 
     it('is included in the persisted fields', () => {
-        useChatStore.setState({ modelSort: { key: 'price', dir: 'asc' }, favoritesFirst: true });
+        useChatStore.setState({ modelSort: { key: 'price', dir: 'asc' }, reasoningLevels: { 'openai/gpt': 'low' } });
         const saved = partialize(useChatStore.getState());
         expect(saved.modelSort).toEqual({ key: 'price', dir: 'asc' });
-        expect(saved.favoritesFirst).toBe(true);
+        expect(saved.reasoningLevels).toEqual({ 'openai/gpt': 'low' });
     });
 
-    it('exposes a setModelSort action and a setFavoritesFirst action', () => {
+    it('stores a sort choice and one reasoning level per model', () => {
         useChatStore.getState().setModelSort({ key: 'released', dir: 'desc' });
-        useChatStore.getState().setFavoritesFirst(true);
+        useChatStore.getState().setReasoningLevel('openai', 'gpt', 'low');
+        useChatStore.getState().setReasoningLevel('google', 'gemini', 'high');
+        useChatStore.getState().setReasoningLevel('openai', 'gpt', '');
         expect(useChatStore.getState().modelSort).toEqual({ key: 'released', dir: 'desc' });
-        expect(useChatStore.getState().favoritesFirst).toBe(true);
+        expect(useChatStore.getState().reasoningLevels).toEqual({ 'google/gemini': 'high' });
     });
 
     it('falls back to the default order when a saved sort value is malformed', () => {
         const current = useChatStore.getState();
-        const loaded = merge({ modelSort: 'name', favoritesFirst: 'yes' }, current);
+        const loaded = merge({ modelSort: 'name', reasoningLevels: 'yes' }, current);
         expect(loaded.modelSort).toEqual({ key: 'default', dir: 'asc' });
-        expect(loaded.favoritesFirst).toBe(false);
+        expect(loaded.reasoningLevels).toEqual({});
     });
 
     it('falls back to the default order for an unknown sort key or direction', () => {
         const current = useChatStore.getState();
         const loaded = merge({ modelSort: { key: 'bogus', dir: 'sideways' }, favoritesFirst: true }, current);
         expect(loaded.modelSort).toEqual({ key: 'default', dir: 'asc' });
-        expect(loaded.favoritesFirst).toBe(true);
+        expect(loaded).not.toHaveProperty('favoritesFirst');
     });
 
     // A recognized key must not silently become that key ascending when its direction is malformed.
@@ -57,13 +58,13 @@ describe('persisted sort and favorites-first', () => {
         ['price', undefined],
     ])('falls back to the default order for a recognized %s key with a malformed direction', (key, dir) => {
         const current = useChatStore.getState();
-        const loaded = merge({ modelSort: { key, dir }, favoritesFirst: false }, current);
+        const loaded = merge({ modelSort: { key, dir } }, current);
         expect(loaded.modelSort).toEqual({ key: 'default', dir: 'asc' });
     });
 
     it('keeps a valid saved sort through the merge', () => {
         const current = useChatStore.getState();
-        const loaded = merge({ modelSort: { key: 'price', dir: 'desc' }, favoritesFirst: false }, current);
+        const loaded = merge({ modelSort: { key: 'price', dir: 'desc' } }, current);
         expect(loaded.modelSort).toEqual({ key: 'price', dir: 'desc' });
     });
 });

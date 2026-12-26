@@ -136,7 +136,21 @@ describe('App Integration', () => {
             expect(useChatStore.getState().model).toBe('');
             expect(screen.getByRole('combobox').value).toBe('');
         });
-        expect(screen.getByText('No models found')).toBeDefined();
+        expect(screen.getByText(result === 'failed' ? 'Could not load models from the local server.' : 'No models found')).toBeDefined();
+    });
+
+    it('lists the models of a local server started after the panel', async () => {
+        useChatStore.setState({ providerMode: 'local', activeCloudProvider: 'openrouter', model: 'local-first', availableModels: [] });
+        vi.mocked(fetchModels).mockRejectedValueOnce(new Error('Local server unavailable'));
+        render(<App />);
+        await waitFor(() => expect(useChatStore.getState().model).toBe(''));
+
+        vi.mocked(fetchModels).mockResolvedValueOnce([{ id: 'local-first', name: 'First Local Model', _category: 'Local' }]);
+        fireEvent.focus(screen.getByRole('combobox'));
+
+        await waitFor(() => expect(useChatStore.getState().model).toBe('local-first'));
+        expect(clearModelCache).toHaveBeenCalledWith('local');
+        expect(fetchModels).toHaveBeenCalledTimes(2);
     });
 
     it.each(['missing-model', 'local-second'])('selects an available model after discovery with previous selection %s', async (model) => {
@@ -455,7 +469,7 @@ describe('App Integration', () => {
         fireEvent.click(sendBtn);
 
         // 3. immediately Switch to New Chat (Chat B)
-        const newChatBtn = screen.getByTitle('New Chat');
+        const newChatBtn = screen.getByTitle(/^New Chat/);
         fireEvent.click(newChatBtn);
 
         // 4. Verify Chat B is NOT showing "Thinking..."
@@ -653,6 +667,18 @@ describe('App OpenRouter catalogue', () => {
         alertSpy.mockRestore();
     });
 
+    it.each([
+        ['a Firefox page without site access', 'Missing host permission for the tab'],
+        ['the Chrome Web Store', 'The extensions gallery cannot be scripted.'],
+    ])('explains why %s cannot be read', async (_, message) => {
+        const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => { });
+        pageScraper.scrapePage.mockRejectedValueOnce(new Error(message));
+        render(<App />);
+        fireEvent.click(screen.getByTitle('Import current page text'));
+        await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Cannot read this page: browsers do not let extensions read built-in pages, extension stores and some protected sites.'));
+        alertSpy.mockRestore();
+    });
+
     it('refreshes the catalogue without the cache and without resending a message', async () => {
         render(<App />);
         await waitFor(() => expect(useChatStore.getState().availableModels).toEqual([PAID]));
@@ -703,6 +729,30 @@ describe('App OpenRouter catalogue', () => {
         vi.mocked(fetchModels).mockResolvedValue([{ id: 'claude-a', name: 'Claude A' }, { id: 'claude-b', name: 'Claude B' }]);
         render(<App />);
         await waitFor(() => expect(useChatStore.getState().model).toBe('claude-a'));
+    });
+
+    it.each([
+        ['reads images', ['text', 'image'], ['text', 'image_url']],
+        ['reads only text', ['text'], null],
+    ])('sends no generated image as text to a model that %s', async (_, inputs, parts) => {
+        vi.mocked(fetchModels).mockResolvedValue([{ ...PAID, architecture: { input_modalities: inputs, output_modalities: ['text'] } }]);
+        const messages = [{ role: 'user', content: 'Draw a circle' }, { role: 'assistant', content: '![Generated Image](data:image/png;base64,QUJD)' }];
+        useChatStore.setState({
+            sessions: [{ id: 's1', title: 'Chat', messages, model: PAID.id, updatedAt: 1 }],
+            currentSessionId: 's1',
+            messages,
+        });
+        render(<App />);
+        typeDraft('Which colour is it?');
+        await waitFor(() => expect(sendButton().disabled).toBe(false));
+        fireEvent.click(sendButton());
+        await waitFor(() => expect(chatCalls()).toHaveLength(1));
+        const sent = JSON.parse(chatCalls()[0][1].body).messages;
+        expect(sent[1]).toEqual({ role: 'assistant', content: '[Generated image]' });
+        if (parts) expect(sent[2].content.map(p => p.type)).toEqual(parts);
+        else expect(sent[2].content).toBe('Which colour is it?');
+        // The conversation itself keeps the image.
+        expect(useChatStore.getState().messages[1].content).toContain('base64,QUJD');
     });
 
     it('does not truncate an edited message while discovery runs', async () => {

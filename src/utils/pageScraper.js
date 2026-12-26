@@ -9,6 +9,11 @@ export const scrapePage = async () => {
         };
     }
 
+    // Firefox users can revoke site access, and a request made after any await is no longer tied to the click.
+    if (chrome.sidebarAction && !(await chrome.permissions.request({ origins: ['<all_urls>'] }))) {
+        throw new Error('Tacit needs access to websites to read this page. Click the button again and choose Allow.');
+    }
+
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
     if (!tab) {
@@ -20,6 +25,9 @@ export const scrapePage = async () => {
             target: { tabId: tab.id },
             func: () => document.body.innerText,
         });
+
+        // Firefox answers [undefined] for its built-in pages, and rejects with this message for protected sites.
+        if (result?.length && !result[0]) throw new Error('Missing host permission for the tab');
 
         if (result && result[0] && result[0].result !== undefined) {
             const pageText = result[0].result;
@@ -35,7 +43,7 @@ export const scrapePage = async () => {
     } catch (error) {
         console.error("Scraping failed:", error);
         if (error.message.includes("manifest must request permission")) {
-            throw new Error(`Permission error: Please reload the extension in chrome://extensions to apply new permissions.\nDetails: ${error.message}`);
+            throw new Error(`Permission error: please reload Tacit from your browser's extensions page.\nDetails: ${error.message}`);
         }
         throw error;
     }

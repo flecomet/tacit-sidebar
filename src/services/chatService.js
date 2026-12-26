@@ -3,14 +3,34 @@
  * Unified Chat Service
  * Handles payload formatting and API calls for different providers.
  */
-import { manualToolAdapter } from './manualToolAdapter';
+import { manualToolAdapter, WEB_SEARCH_TOOL } from './manualToolAdapter';
 import { explicitSearchQuery } from './searchIntent';
 import { webSearchService } from './webSearchService';
 import { getOpenRouterWebFields, getOpenRouterModalities } from './openrouterPayload';
+import { getReasoningFields } from './reasoning';
+import { INLINE_IMAGE } from './generatedImages';
 import { toNativeUrl, buildIntegrations, buildNativeInput, parseNativeResponse } from './lmStudioNative';
 
 const LM_STUDIO_FALLBACK_NOTICE = 'LM Studio MCP unavailable, using built-in search';
+const REASONING_NOTICE = 'This model refused the chosen reasoning level, so the message was sent with its default';
 const LM_STUDIO_AUTH_HINT = 'Enable Require Authentication, Allow calling servers from mcp.json, and set the token';
+
+// The tool instructions are left out of this request: with them, the model may ask for another search instead of answering.
+const withSearchResults = (messages, results) => [
+    ...messages,
+    { role: 'user', content: `Current date: ${new Date().toISOString().split('T')[0]}\n${manualToolAdapter.formatToolResult(results)}\nUse the retrieved sources and include their links. Do not request another search.` }
+];
+
+// Generated images are kept in the reply as base64 text, which would be billed as text if it were sent back.
+// Gemini 3 image models refuse an earlier image without a signature; Google documents this value to skip the check.
+const googleModelParts = (content) => {
+    const images = [...content.matchAll(INLINE_IMAGE)].map(([, mime_type, data]) => ({
+        inline_data: { mime_type, data },
+        thought_signature: 'skip_thought_signature_validator'
+    }));
+    const text = content.replace(INLINE_IMAGE, '').trim();
+    return [...(text || !images.length ? [{ text }] : []), ...images];
+};
 
 export const chatService = {
     /**
@@ -22,10 +42,21 @@ export const chatService = {
      * @param {string} params.apiKey - API Key
      * @param {string} params.model - Model ID
      * @param {Array} params.messages - Array of message objects {role, content, files?}
-     * @param {Object} [params.options] - Extra options (temperature, etc.)
+     * @param {Object} [params.options] - Extra options (temperature, etc.). `reasoningChoice` is { model, level }.
      * @returns {Promise<Object>} - { content: string, usage: object }
      */
-    async sendMessage({ provider, baseUrl, apiKey, model, messages, options = {}, signal }) {
+    async sendMessage({ options = {}, ...request }) {
+        try {
+            return await this.dispatchMessage({ ...request, options });
+        } catch (err) {
+            // Catalogues can list a level that the endpoint refuses; the refusal comes before any answer is billed.
+            if (!options.reasoningChoice?.level || err.name === 'AbortError' || !/reasoning|thinking|effort/i.test(err.message)) throw err;
+            const { reasoningChoice, ...rest } = options;
+            return { ...await this.dispatchMessage({ ...request, options: rest }), fallbackNotice: REASONING_NOTICE };
+        }
+    },
+
+    async dispatchMessage({ provider, baseUrl, apiKey, model, messages, options, signal }) {
         console.log(`[ChatService] Sending message via ${provider} to ${model}`);
 
         switch (provider) {
@@ -67,7 +98,7 @@ export const chatService = {
         }
 
         // Model metadata and lmStudioSearch steer the request but are not payload fields.
-        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, ...otherOptions } = options;
+        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, reasoningChoice, ...otherOptions } = options;
 
         let finalMessages = messages;
         let isLocalWebSearch = false;
@@ -80,10 +111,7 @@ export const chatService = {
                 signal?.throwIfAborted();
                 const results = await webSearchService.search(webSearchConfig.provider, query, webSearchConfig);
                 signal?.throwIfAborted();
-                finalMessages = [
-                    ...messages,
-                    { role: 'user', content: `Current date: ${new Date().toISOString().split('T')[0]}\n${manualToolAdapter.formatToolResult(results)}\nUse the retrieved sources and include their links. Do not request another search.` }
-                ];
+                finalMessages = withSearchResults(messages, results);
             } else {
                 isLocalWebSearch = true;
                 finalMessages = manualToolAdapter.injectHelper(messages);
@@ -141,8 +169,11 @@ export const chatService = {
         const payload = {
             model: model,
             messages: formattedMessages,
-            ...otherOptions
+            ...otherOptions,
+            ...getReasoningFields({ provider, ...reasoningChoice })
         };
+
+        if (isLocalWebSearch) payload.tools = [WEB_SEARCH_TOOL];
 
         // Web plugin, capped max_tokens, and no plugin on the EU endpoint (see openrouterPayload.js)
         const { fields: webFields } = getOpenRouterWebFields({
@@ -163,12 +194,19 @@ export const chatService = {
             payload.stream = true;
         }
 
-        const response = await fetch(url, {
+        const post = () => fetch(url, {
             method: "POST",
             headers,
             body: JSON.stringify(payload),
             signal
         });
+
+        let response = await post();
+        // Ollama answers 400 when the model does not support tools; the written instructions still apply.
+        if (response.status === 400 && payload.tools) {
+            delete payload.tools;
+            response = await post();
+        }
 
         if (!response.ok) {
             const errText = await response.text();
@@ -211,7 +249,9 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
         let content = data.choices[0].message.content || '';
 
         // Handle Local Web Search Tool Call
-        const toolCall = isLocalWebSearch ? manualToolAdapter.parseToolCall(content) : null;
+        const toolCall = isLocalWebSearch
+            ? manualToolAdapter.parseNativeToolCall(data.choices[0].message.tool_calls) || manualToolAdapter.parseToolCall(content)
+            : null;
         if (toolCall) {
             const query = toolCall.args.query;
 
@@ -229,18 +269,9 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
             );
             signal?.throwIfAborted();
 
-            const toolOutput = manualToolAdapter.formatToolResult(searchResults);
-
-            // Discard an answer generated before retrieval so it cannot anchor the grounded reply.
-            const followUpMessages = [
-                ...finalMessages,
-                ...(toolCall ? [{ role: 'assistant', content }] : []),
-                { role: 'user', content: toolOutput }
-            ];
-
             return this.sendOpenAICompatible({
                 provider, baseUrl, apiKey, model,
-                messages: followUpMessages,
+                messages: withSearchResults(messages, searchResults),
                 options: { ...otherOptions, webSearch: false, webSearchConfig },
                 signal
             });
@@ -256,6 +287,10 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
             }).join('\n');
             if (content) content += '\n\n';
             content += calls;
+        }
+
+        if (provider === 'local' && !content && !data.choices[0].message.images?.length) {
+            throw new Error('The local model returned an empty reply. Send the message again or choose another model.');
         }
 
         const attachments = [];
@@ -373,7 +408,7 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
                 attachments.push({
                     type: 'image',
                     url: imgUrl,
-                    name: 'generated_image.png'
+                    name: imgUrl.startsWith('data:image/jpeg') ? 'generated_image.jpg' : 'generated_image.png'
                 });
             }
         });
@@ -484,7 +519,8 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
         const payload = {
             model: model,
             tools: [{ type: "web_search" }],
-            input: input
+            input: input,
+            ...getReasoningFields({ provider: 'openai', endpoint: 'responses', ...options.reasoningChoice })
         };
 
         const response = await fetch(url, {
@@ -613,13 +649,14 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
             "anthropic-dangerous-direct-browser-access": "true" // Required for browser usage
         };
 
-        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, ...restOptions } = options;
+        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, reasoningChoice, ...restOptions } = options;
 
         const payload = {
             model: model,
             max_tokens: 4096,
             messages: formattedMessages,
-            ...restOptions
+            ...restOptions,
+            ...getReasoningFields({ provider: 'anthropic', ...reasoningChoice })
         };
 
         if (webSearch) {
@@ -690,6 +727,7 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
             // Actually, Google API supports `system_instruction` at top level.
 
             if (m.role === 'system') return null; // We'll handle system separately
+            if (role === 'model') return { role, parts: googleModelParts(m.content || '') };
 
             const parts = [
                 { text: m.content }
@@ -717,12 +755,13 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
 
         const systemMessage = messages.find(m => m.role === 'system');
 
-        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, ...generationConfig } = options;
+        const { webSearch, webSearchConfig, modelMaxOutputTokens, modelOutputModalities, lmStudioSearch, reasoningChoice, ...generationConfig } = options;
 
         const payload = {
             contents: contents,
             generationConfig: {
-                ...generationConfig
+                ...generationConfig,
+                ...getReasoningFields({ provider: 'google', ...reasoningChoice })
             }
         };
 
@@ -758,14 +797,26 @@ Windows/Linux: Run 'OLLAMA_ORIGINS="*" ollama serve'`);
             throw new Error('No response from Google AI');
         }
 
-        const content = data.candidates[0].content.parts.map(p => p.text).join('') || '';
+        const { content: reply, finishReason } = data.candidates[0];
+        // Gemma and some Gemini models return their reasoning as parts marked `thought`.
+        const parts = (reply?.parts || []).filter(p => !p.thought);
+        const images = parts.filter(p => p.inlineData?.mimeType?.startsWith('image/'))
+            .map(p => ({ url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` }));
+        const attachments = [];
+        const content = this.appendImages(parts.map(p => p.text || '').join(''), images, attachments).trim();
+        if (!content) {
+            throw new Error(`Google returned no answer (${finishReason || 'no reason given'}). Send the message again or choose another model.`);
+        }
 
+        const imageTokens = data.usageMetadata?.candidatesTokensDetails?.find(d => d.modality === 'IMAGE')?.tokenCount;
         return {
             content,
+            attachments,
             usage: {
                 input_tokens: data.usageMetadata?.promptTokenCount || 0,
                 // Gemini bills thinking tokens as output.
                 output_tokens: (data.usageMetadata?.candidatesTokenCount || 0) + (data.usageMetadata?.thoughtsTokenCount || 0),
+                ...(imageTokens ? { output_image_tokens: imageTokens } : {}),
                 total_tokens: data.usageMetadata?.totalTokenCount || 0
             }
         };

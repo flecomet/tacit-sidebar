@@ -41,7 +41,7 @@ export default function HistoryEncryptionSettings({ phase = 'disabled', enabled 
 
             <details className="text-xs text-gray-500">
                 <summary className="cursor-pointer">Details and limitations</summary>
-                <p className="mt-2">Keep Chrome open during conversion. You can close the side panel.</p>
+                <p className="mt-2">Keep the browser open during conversion. You can close the panel.</p>
                 <p className="mt-2">The key stays in this browser profile. Anyone with access to the profile may read the history. Drafts and saved instructions are excluded. Old data may remain on disk or in backups.</p>
             </details>
         </section>

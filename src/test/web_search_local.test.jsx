@@ -110,6 +110,55 @@ describe('Local Web Search Integration', () => {
         expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 
+    describe('native tool calls', () => {
+        const reply = (message) => ({ ok: true, text: async () => JSON.stringify({ choices: [{ message }] }) });
+        const nativeCall = (args) => ({ content: '', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'web-browsing', arguments: args } }] });
+        const question = { role: 'user', content: 'What is new today?' };
+        const send = () => chatService.sendMessage({
+            provider: 'local', baseUrl: 'http://localhost:1234/v1', model: 'local-model', messages: [question],
+            options: { webSearch: true, webSearchConfig: { provider: 'brave', apiKey: 'test' } }
+        });
+        const body = (n) => JSON.parse(global.fetch.mock.calls[n][1].body);
+
+        // LM Studio removes a tool call from the text, and drops it when the request declares no tool.
+        it('declares the search tool and runs a call returned outside the text', async () => {
+            global.fetch.mockResolvedValueOnce(reply(nativeCall('{"query":"news today"}'))).mockResolvedValueOnce(reply({ content: 'Headlines.' }));
+            const result = await send();
+            expect(body(0).tools.map(t => t.function.name)).toEqual(['web-browsing']);
+            expect(webSearchService.search).toHaveBeenCalledWith('brave', 'news today', expect.anything());
+            expect(result.content).toBe('Headlines.');
+        });
+
+        it('sends the results without tools or tool instructions, so the model answers', async () => {
+            global.fetch.mockResolvedValueOnce(reply(nativeCall('{"query":"news today"}'))).mockResolvedValueOnce(reply({ content: 'Headlines.' }));
+            await send();
+            expect(body(1).tools).toBeUndefined();
+            expect(body(1).messages).toHaveLength(2);
+            expect(body(1).messages[0]).toEqual(question);
+            expect(body(1).messages[1].content).toContain('http://example.com/1');
+            expect(body(1).messages[1].content).toContain('Do not request another search.');
+        });
+
+        it('sends the request again without tools when the server refuses them', async () => {
+            global.fetch.mockResolvedValueOnce({ ok: false, status: 400, text: async () => 'model does not support tools' })
+                .mockResolvedValueOnce(reply({ content: 'Plain answer.' }));
+            expect((await send()).content).toBe('Plain answer.');
+            expect(body(1).tools).toBeUndefined();
+            expect(body(1).messages).toEqual(body(0).messages);
+        });
+
+        it.each(['{broken', '{}', '{"query":" "}', 'null'])('does not search for the invalid arguments %s', async (args) => {
+            global.fetch.mockResolvedValueOnce(reply(nativeCall(args)));
+            expect((await send()).content).toContain('[Tool Call: web-browsing');
+            expect(webSearchService.search).not.toHaveBeenCalled();
+        });
+
+        it('reports an empty reply instead of showing a blank message', async () => {
+            global.fetch.mockResolvedValue(reply({ content: '', tool_calls: [] }));
+            await expect(send()).rejects.toThrow('The local model returned an empty reply');
+        });
+    });
+
     it('injects tool definitions into system prompt for local models when web search is enabled', async () => {
         const messages = [{ role: 'user', content: 'Who won the World Cup?' }];
         const modified = manualToolAdapter.injectHelper(messages);

@@ -297,6 +297,7 @@ export default function MessageList({ messages, isLoading, isImageModel = false,
                                                         </code>
                                                     )
                                                 },
+                                                pre: ({ node, ...props }) => <pre className="overflow-x-auto max-w-full" {...props} />,
                                                 p: ({ node, ...props }) => <p className="mb-2.5 last:mb-0" {...props} />,
                                                 a: ({ node, ...props }) => <a className="text-brand-cyan hover:underline decoration-brand-cyan/30 underline-offset-4" target="_blank" rel="noopener noreferrer" {...props} />,
                                                 ul: ({ node, ...props }) => <ul className="list-disc list-outside mb-2.5 ml-4 space-y-1" {...props} />,

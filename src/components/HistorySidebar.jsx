@@ -79,7 +79,7 @@ export default function HistorySidebar({ isOpen, onClose }) {
     };
 
     return (
-        <div className="fixed inset-y-0 left-0 w-64 bg-[#191A1B] border-r border-gray-700 shadow-2xl z-40 flex flex-col animate-in slide-in-from-left duration-200">
+        <div className="fixed inset-y-0 left-0 w-64 max-w-full bg-[#191A1B] border-r border-gray-700 shadow-2xl z-40 flex flex-col animate-in slide-in-from-left duration-200">
             <div className="flex items-center justify-between p-4 border-b border-gray-800">
                 <h2 className="font-bold text-gray-200">History</h2>
                 <button onClick={onClose} className="hover:text-gray-400">

@@ -62,10 +62,24 @@ const normalizeModelSort = (modelSort) => {
 };
 
 // The saved settings load asynchronously, and the restore needs the saved current session id.
-const settingsHydrated = () => new Promise((resolve) => {
-    if (useChatStore.persist.hasHydrated()) resolve();
-    else useChatStore.persist.onFinishHydration(() => resolve());
-});
+let settingsError = null;
+const readWaiters = new Set();
+const settingsHydrated = async () => {
+    if (useChatStore.persist.hasHydrated()) return;
+    // A failed read is repeated, so the panel's Retry button can recover from it.
+    if (settingsError) await useChatStore.persist.rehydrate();
+    else await new Promise((resolve) => readWaiters.add(resolve));
+    if (settingsError) throw settingsError;
+};
+
+// A write made before the saved state is usable would replace the whole history with the defaults.
+let settingsRestored = false;
+const settingsStorage = {
+    ...chromeStorageAdapter,
+    setItem: async (name, value) => {
+        if (settingsRestored) await chromeStorageAdapter.setItem(name, value);
+    },
+};
 
 export const useChatStore = create(
     persist(
@@ -100,8 +114,8 @@ export const useChatStore = create(
                 if (knownStatus?.enabled) { historyHydrationStatus = knownStatus; markEnabled(); }
                 if (historyHydration) return historyHydration;
                 historyHydration = (async () => {
-                    await settingsHydrated();
                     try {
+                        await settingsHydrated();
                         const requestedVersion = historyRoutingVersion;
                         const fetchedStatus = historyHydrationStatus || await getHistoryStatus();
                         // An opt-in transition supersedes any status read started before it.
@@ -113,7 +127,16 @@ export const useChatStore = create(
                         }
                         markEnabled();
                         await settleHistoryWrites();
-                        let sessions = await restoreHistory();
+                        const restoring = restoreHistory();
+                        // The current conversation is decoded on its own so it shows before the whole history arrives.
+                        const shownId = get().currentSessionId;
+                        if (shownId && !get().messages.length) {
+                            const shown = await Promise.resolve().then(() => restoreHistorySession(shownId)).catch(() => null);
+                            if (shown && !get().historyLoaded && !get().messages.length && get().currentSessionId === shownId) {
+                                withoutHistorySync(() => set({ messages: shown.messages }));
+                            }
+                        }
+                        let sessions = await restoring;
                         const localAdditions = () => get().sessions.flatMap(session => {
                             const old = baseline.find(saved => saved.id === session.id);
                             if (!old) return [session];
@@ -249,7 +272,8 @@ export const useChatStore = create(
 
             // Model picker sort and favorites-first, persisted with the settings
             modelSort: DEFAULT_SORT,
-            favoritesFirst: false,
+            // Level per "provider/model id". A missing entry leaves the provider's default.
+            reasoningLevels: {},
 
 
 
@@ -299,7 +323,10 @@ export const useChatStore = create(
             }),
 
             setModelSort: (modelSort) => set({ modelSort }),
-            setFavoritesFirst: (favoritesFirst) => set({ favoritesFirst }),
+            setReasoningLevel: (provider, modelId, level) => set(state => {
+                const { [`${provider}/${modelId}`]: _previous, ...others } = state.reasoningLevels;
+                return { reasoningLevels: level ? { ...others, [`${provider}/${modelId}`]: level } : others };
+            }),
 
             addMessage: (message) => set((state) => {
                 const newMessages = [...state.messages, message];
@@ -502,7 +529,7 @@ export const useChatStore = create(
         }),
         {
             name: 'tacit-storage',
-            storage: createJSONStorage(() => chromeStorageAdapter),
+            storage: createJSONStorage(() => settingsStorage),
             partialize: (state) => ({
                 ...(state.historyEnabled ? {} : { messages: state.messages, sessions: state.sessions }),
                 historyEnabled: state.historyEnabled,
@@ -513,19 +540,34 @@ export const useChatStore = create(
                 currentSessionId: state.currentSessionId,
                 favorites: state.favorites,
                 modelSort: state.modelSort,
-                favoritesFirst: state.favoritesFirst,
+                reasoningLevels: state.reasoningLevels,
 
                 providerMode: state.providerMode,
                 localBaseUrl: state.localBaseUrl,
                 webSearchConfig: state.webSearchConfig,
                 lmStudioSearch: state.lmStudioSearch
             }),
-            merge: (persisted, current) => ({
-                ...current,
-                ...persisted,
-                modelSort: normalizeModelSort(persisted?.modelSort),
-                favoritesFirst: persisted?.favoritesFirst === true
-            }),
+            merge: (persisted, current) => {
+                // Reached only once the saved value was parsed and migrated without error.
+                settingsRestored = true;
+                // Written by versions that had a "Favorites first" switch.
+                const { favoritesFirst: _favoritesFirst, ...saved } = persisted || {};
+                const levels = saved.reasoningLevels;
+                return {
+                    ...current,
+                    ...saved,
+                    modelSort: normalizeModelSort(persisted?.modelSort),
+                    reasoningLevels: levels && typeof levels === 'object' && !Array.isArray(levels) ? levels : {}
+                };
+            },
+            onRehydrateStorage: () => {
+                settingsError = null;
+                return (state, error) => {
+                    settingsError = error || null;
+                    readWaiters.forEach(resume => resume());
+                    readWaiters.clear();
+                };
+            },
             version: 5,
             migrate: (persisted, version) => {
                 if (!persisted) return persisted;
@@ -540,7 +582,6 @@ export const useChatStore = create(
                 if (version < 4) delete persisted.includeFreeModels;
                 if (version < 5) {
                     persisted.modelSort = DEFAULT_SORT;
-                    persisted.favoritesFirst = false;
                 }
                 return persisted;
             }

@@ -54,6 +54,11 @@ function snapshot(repo, revision) {
     return files;
 }
 
+/** Files that the export policy makes public, also used for the source archive sent to Mozilla. */
+export function publicPaths(repo, revision = 'HEAD') {
+    return Object.keys(snapshot(repo, revision));
+}
+
 function baseline(sourceRepo, revision, publicRepo) {
     const paths = textGit(publicRepo, 'ls-tree', '--name-only', 'HEAD').split('\n');
     if (paths.includes(manifestPath)) {
@@ -127,7 +132,7 @@ export function publishPublic({ sourceRepo = process.cwd(), publicUrl, revision 
         process.stdout.write(diff + '\n');
         const candidateTree = textGit(publicRepo, 'write-tree');
         if (validate) {
-            for (const args of [['ci'], ['test'], ['run', 'build']]) {
+            for (const args of [['ci'], ['test'], ['run', 'build'], ['run', 'build:firefox']]) {
                 execFileSync('npm', args, { cwd: publicRepo, stdio: 'inherit' });
             }
             // Build/install hooks must not alter the exact snapshot that was reviewed and tested.
@@ -155,9 +160,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             source: { type: 'string', default: process.cwd() },
             'public-repo': { type: 'string' },
             revision: { type: 'string', default: 'HEAD' },
+            list: { type: 'boolean', default: false },
         } });
-        const result = publishPublic({ sourceRepo: values.source, publicUrl: values['public-repo'], revision: values.revision, push: values.push, sourceBranch: process.env.PUBLIC_EXPORT_SOURCE_BRANCH });
-        console.log(result.skipped ? 'Source branch advanced; the newer pipeline will publish.' : result.changed ? (values.push ? 'Public snapshot published.' : 'Preview validated; nothing pushed.') : 'Public snapshot is already current.');
+        const result = !values.list && publishPublic({ sourceRepo: values.source, publicUrl: values['public-repo'], revision: values.revision, push: values.push, sourceBranch: process.env.PUBLIC_EXPORT_SOURCE_BRANCH });
+        if (values.list) process.stdout.write(publicPaths(resolve(values.source), values.revision).map(path => path + '\0').join(''));
+        else console.log(result.skipped ? 'Source branch advanced; the newer pipeline will publish.' : result.changed ? (values.push ? 'Public snapshot published.' : 'Preview validated; nothing pushed.') : 'Public snapshot is already current.');
     } catch (error) {
         // Child-process errors can contain authenticated URLs; do not echo command arguments.
         console.error(error.status !== undefined ? `Export command failed with status ${error.status}.` : error.message);

@@ -219,6 +219,11 @@ describe('MessageList', () => {
         });
     });
 
+    it('scrolls a code block without a language inside the bubble', () => {
+        const { container } = render(<MessageList messages={[{ role: 'assistant', content: 'Text\n\n    ' + 'long '.repeat(80) }]} />);
+        expect(container.querySelector('pre').className).toMatch(/\boverflow-x-auto\b/);
+    });
+
     // Edit & Regenerate Tests
     describe('Edit Message', () => {
         it('should show edit button on user message hover', () => {

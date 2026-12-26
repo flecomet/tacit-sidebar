@@ -232,6 +232,13 @@ describe('App history encryption: loading the encrypted history', () => {
         expect(useChatStore.getState().historyLoaded).toBe(true);
     });
 
+    it('does not call the history encrypted when the saved chats of a plain history cannot be read', async () => {
+        useChatStore.setState({ historyEnabled: false, historyLoaded: false, historyWriteError: 'Storage unavailable', hydrateHistory: vi.fn().mockResolvedValue(null) });
+        render(<App />);
+        await settled();
+        expect(screen.getByRole('status').textContent).toMatch(/^Saved chats could not be loaded: Storage unavailable/);
+    });
+
     it('shows the error with a Retry button and keeps sending blocked when restoring fails', async () => {
         current = status('complete', 1);
         historyClient.restoreHistory.mockRejectedValueOnce(new Error('History key is missing'));
@@ -450,7 +457,7 @@ it('disables chat mutations while encrypted history is being adopted', async () 
     useChatStore.setState({ historyEnabled: true, historyLoaded: false, sessions: [old], messages: old.messages, currentSessionId: 'a' });
     historyClient.restoreHistory.mockReturnValue(gate.promise);
     render(<App />);
-    expect(screen.getByTitle('New Chat').disabled).toBe(true);
+    expect(screen.getByTitle(/^New Chat/).disabled).toBe(true);
     expect(screen.queryByTitle('Edit message')).toBeNull();
     await act(async () => { gate.resolve([old]); });
 });

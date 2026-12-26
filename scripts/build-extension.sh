@@ -2,11 +2,11 @@
 set -euo pipefail
 
 # ─────────────────────────────────────────────────────────────────
-# Tacit — Chrome Extension Build & Package Script
+# Tacit — Chrome and Firefox Extension Build & Package Script
 #
 # Usage:  ./scripts/build-extension.sh [--skip-tests] [--force]
 #
-# Produces:  tacit-vX.Y.Z.zip  (ready for Chrome Web Store upload)
+# Produces:  tacit-vX.Y.Z.zip (Chrome), tacit-firefox-vX.Y.Z.zip and tacit-source-vX.Y.Z.zip (Mozilla)
 # ─────────────────────────────────────────────────────────────────
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,6 +47,10 @@ command -v zip  >/dev/null 2>&1 || fail "zip is not installed"
 VERSION=$(node -p "require('./package.json').version")
 [[ -z "$VERSION" ]] && fail "Could not read version from package.json"
 ZIP_NAME="tacit-v${VERSION}.zip"
+FIREFOX_ZIP="tacit-firefox-v${VERSION}.zip"
+SOURCE_ZIP="tacit-source-v${VERSION}.zip"
+# Run through npx, because its dependencies would add known vulnerabilities to the project.
+WEB_EXT="web-ext@10.10.0"
 
 info "Version: ${YELLOW}${VERSION}${NC}"
 
@@ -59,15 +63,17 @@ if ! git diff --quiet HEAD 2>/dev/null; then
   fi
 fi
 
-# Check if zip already exists
-if [[ -f "$ZIP_NAME" ]]; then
-  if [[ "$FORCE" == true ]]; then
-    warn "Overwriting existing ${ZIP_NAME}"
-    rm -f "$ZIP_NAME"
-  else
-    fail "${ZIP_NAME} already exists. Remove it first or use --force"
+# Check if the archives already exist
+for archive in "$ZIP_NAME" "$FIREFOX_ZIP" "$SOURCE_ZIP"; do
+  if [[ -f "$archive" ]]; then
+    if [[ "$FORCE" == true ]]; then
+      warn "Overwriting existing ${archive}"
+      rm -f "$archive"
+    else
+      fail "${archive} already exists. Remove it first or use --force"
+    fi
   fi
-fi
+done
 
 ok "Pre-flight checks passed"
 
@@ -110,69 +116,94 @@ fi
 # ── 5. Build ────────────────────────────────────────────────────
 info "Building extension…"
 npm run build || fail "Build failed"
+npm run build:firefox || fail "Firefox build failed"
 ok "Build complete"
 
 # ── 6. Validate dist output ─────────────────────────────────────
 info "Validating build output…"
 
 REQUIRED_FILES=(
-  "dist/manifest.json"
-  "dist/assets/sidepanel.js"
-  "dist/assets/sidepanel.css"
-  "dist/assets/background.js"
-  "dist/assets/content.js"
-  "dist/pdf.worker.min.js"
-  "dist/favicon.png"
-  "dist/favicon128.png"
-  "dist/src/sidepanel/index.html"
+  "manifest.json"
+  "assets/sidepanel.js"
+  "assets/sidepanel.css"
+  "assets/background.js"
+  "assets/content.js"
+  "pdf.worker.min.js"
+  "favicon.png"
+  "favicon128.png"
+  "src/sidepanel/index.html"
 )
 
 MISSING=()
-for f in "${REQUIRED_FILES[@]}"; do
-  if [[ ! -f "$f" ]]; then
-    MISSING+=("$f")
-  fi
+for dir in dist dist-firefox; do
+  for f in "${REQUIRED_FILES[@]}"; do
+    if [[ ! -f "$dir/$f" ]]; then
+      MISSING+=("$dir/$f")
+    fi
+  done
 done
 
 if [[ ${#MISSING[@]} -gt 0 ]]; then
-  fail "Missing files in dist:\n$(printf '  - %s\n' "${MISSING[@]}")"
+  fail "Missing files in the builds:\n$(printf '  - %s\n' "${MISSING[@]}")"
 fi
 
 # Verify manifest version in the built output
-DIST_MANIFEST_VER=$(node -p "require('./dist/manifest.json').version")
-if [[ "$DIST_MANIFEST_VER" != "$VERSION" ]]; then
-  fail "dist/manifest.json version (${DIST_MANIFEST_VER}) doesn't match package.json (${VERSION})"
-fi
+for dir in dist dist-firefox; do
+  DIST_MANIFEST_VER=$(node -p "require('./${dir}/manifest.json').version")
+  if [[ "$DIST_MANIFEST_VER" != "$VERSION" ]]; then
+    fail "${dir}/manifest.json version (${DIST_MANIFEST_VER}) doesn't match package.json (${VERSION})"
+  fi
+done
 
 ok "All required files present, manifest version verified"
 
+info "Checking the Firefox build with Mozilla's validator…"
+npx --yes "$WEB_EXT" lint --source-dir dist-firefox || fail "web-ext lint reported errors"
+ok "Firefox build accepted by the validator"
+
 # ── 7. Package into zip ─────────────────────────────────────────
-info "Packaging ${ZIP_NAME}…"
+package() {
+  local dir="$1" archive="$2"
+  info "Packaging ${archive}…"
+  (cd "$dir" && zip -r "../${archive}" . -x "*.DS_Store" -x "__MACOSX/*" -x ".DS_Store")
 
-cd dist
-zip -r "../${ZIP_NAME}" . \
-  -x "*.DS_Store" \
-  -x "__MACOSX/*" \
-  -x ".DS_Store"
-cd "$ROOT_DIR"
+  # Sanity check zip size (should be ~500KB–2MB for this extension)
+  local size_kb=$(( $(wc -c < "$archive") / 1024 ))
+  if [[ $size_kb -lt 100 ]]; then
+    fail "${archive} is suspiciously small (${size_kb}KB) — something went wrong"
+  fi
+  if [[ $size_kb -gt 10240 ]]; then
+    warn "${archive} is large (${size_kb}KB) — check for unnecessary files"
+  fi
+  ok "Created ${archive} (${size_kb}KB)"
+}
 
-# Sanity check zip size (should be ~500KB–2MB for this extension)
-ZIP_SIZE=$(stat -f%z "$ZIP_NAME" 2>/dev/null || stat -c%s "$ZIP_NAME" 2>/dev/null)
-ZIP_SIZE_KB=$((ZIP_SIZE / 1024))
+package dist "$ZIP_NAME"
+package dist-firefox "$FIREFOX_ZIP"
 
-if [[ $ZIP_SIZE_KB -lt 100 ]]; then
-  fail "Zip is suspiciously small (${ZIP_SIZE_KB}KB) — something went wrong"
+# ── 8. Archive the source ───────────────────────────────────────
+# Mozilla rebuilds the package from this archive, so it must hold exactly what was built.
+if [[ -n "$(git status --porcelain)" ]]; then
+  SOURCE_ZIP=""
+  warn "Source archive not created: the build includes uncommitted files, so Mozilla could not reproduce it"
+else
+  SOURCE_PATHS=()
+  while IFS= read -r -d '' path; do
+    SOURCE_PATHS+=("$path")
+  done < <(node scripts/publish-public.mjs --list)
+  [[ ${#SOURCE_PATHS[@]} -gt 0 ]] || fail "No source file selected for the archive"
+  git archive --format=zip --output="$SOURCE_ZIP" HEAD -- "${SOURCE_PATHS[@]}"
+  ok "Created ${SOURCE_ZIP}"
 fi
-if [[ $ZIP_SIZE_KB -gt 10240 ]]; then
-  warn "Zip is large (${ZIP_SIZE_KB}KB) — check for unnecessary files"
-fi
 
-ok "Created ${ZIP_NAME} (${ZIP_SIZE_KB}KB)"
-
-# ── 8. Summary ──────────────────────────────────────────────────
+# ── 9. Summary ──────────────────────────────────────────────────
 echo ""
 echo -e "${GREEN}═══════════════════════════════════════════════${NC}"
-echo -e "${GREEN}  Build complete: ${ZIP_NAME}${NC}"
-echo -e "${GREEN}  Size: ${ZIP_SIZE_KB}KB${NC}"
+echo -e "${GREEN}  Chrome:  ${ZIP_NAME}${NC}"
 echo -e "${GREEN}  Upload at: https://chrome.google.com/webstore/devconsole${NC}"
+echo -e "${GREEN}  Firefox: ${FIREFOX_ZIP}${NC}"
+if [[ -n "$SOURCE_ZIP" ]]; then
+  echo -e "${GREEN}  Source:  ${SOURCE_ZIP}${NC}"
+fi
+echo -e "${GREEN}  Upload at: https://addons.mozilla.org/developers/${NC}"
 echo -e "${GREEN}═══════════════════════════════════════════════${NC}"

@@ -51,6 +51,7 @@ We built Tacit differently.
 
 ### ⚡ The Basics
 - **Global hotkey**: `Alt+J` (or `Option+J` on Mac) slides the sidebar in from any webpage
+- **New chat**: `Ctrl+Shift+O` (or `Cmd+Shift+O` on Mac) while the sidebar has the focus
 - **Persistent chat history**: Saved locally, with optional background encryption
 - **Works everywhere**: Lives besides your tabs, follows your browsing
 
@@ -95,8 +96,8 @@ Need answers about what happened yesterday? Enable web search.
 If you prefer to build from source or contribute:
 
 **Prerequisites**
-- Node.js (v18+)
-- npm or pnpm
+- Node.js 22.12 or later
+- npm
 
 **Steps**
 
@@ -122,6 +123,25 @@ If you prefer to build from source or contribute:
    - Click **Load unpacked**
    - Select the `dist` folder generated in the previous step.
 
+#### Firefox
+
+Tacit runs in the sidebar of Firefox 153 or later on desktop. The Firefox version is built from the same source, and only its manifest differs.
+
+1. Build it into `dist-firefox`
+   ```bash
+   npm ci
+   npm run build:firefox
+   ```
+
+2. Load it into Firefox
+   - Navigate to `about:debugging#/runtime/this-firefox`
+   - Click **Load Temporary Add-on…**
+   - Select `dist-firefox/manifest.json`. Firefox removes a temporary add-on when it closes.
+
+`Alt+J` (`Option+J` on Mac) or the toolbar button opens the sidebar, and dragging its edge changes its width.
+
+The package sent to Mozilla is the content of `dist-firefox`. The two commands above rebuild the same files from the source archive on macOS and on Linux ARM64, tested with Node.js 24.14.0 and npm 11.9.0. `scripts/build-extension.sh` creates the Chrome, Firefox and source archives.
+
 ## 🛠️ Configuration
 
 Tacit works out of the box once you add an API key:
@@ -131,8 +151,10 @@ Tacit works out of the box once you add an API key:
 3. **For Cloud Models**: Add an API key for OpenRouter, OpenAI, Anthropic or Google. Each provider can hold several labeled keys; the active key is chosen in Settings or at the top of the model picker.
    - **OpenRouter EU data residency**: when adding or editing an OpenRouter key, click "Use EU endpoint", or enter `https://eu.openrouter.ai/api/v1` as its endpoint. A second key without an endpoint uses the global API.
    - **OpenRouter model list**: the picker lists the models your key is authorized to use (OpenRouter's `/models/user` endpoint on the key's configured endpoint), so account privacy and provider settings are reflected. Without a key the list is empty, and there is no fallback to the public catalogue. Each key has its own list. Use **Refresh models** in the picker to reload it, or **Retry** after a failed load.
-   - **Price filter**: the picker's Price chip selects one tier: All, Free, Budget, Mid, High or Unknown. A tier comes from the catalogue prices only, using a reference cost in USD for 10,000 input plus 2,000 output tokens: below $0.01 is Budget, below $0.10 is Mid, and $0.10 or more is High. Free means both text prices are zero. Models with a missing or invalid price, or with a non-zero extra charge (such as per-request or image pricing) alongside zero text prices, are Unknown. The sort row orders the list by price (cheapest first, unknown prices last), release date, or name; the choice is saved with the other settings, and Favorites first keeps favorited models above the rest.
+   - **Range filters**: the Price, Context and Released chips open sliders with a lower and an upper limit, for the input and output price per million tokens, the context size and the release month. A model whose value is unknown is hidden while a limit is set on it. OpenAI, Anthropic and Google do not publish prices in their model lists, so Tacit takes them from OpenRouter's public catalogue.
+   - **Price tiers**: the Price chip also selects one tier: All, Free, Budget, Mid, High or Unknown. A tier comes from the catalogue prices only, using a reference cost in USD for 10,000 input plus 2,000 output tokens: below $0.01 is Budget, below $0.10 is Mid, and $0.10 or more is High. Free means both text prices are zero. Models with a missing or invalid price, or with a non-zero extra charge (such as per-request or image pricing) alongside zero text prices, are Unknown. The sort row orders the list by price (cheapest first, unknown prices last), release date, or name; the choice is saved with the other settings. Favorited models are always listed above the rest.
    - **Limits of the filter**: tiers are an estimate for comparison. They do not cap total spending, and they do not change your OpenRouter privacy or provider settings. Tools and other charges may add costs.
+   - **Reasoning level**: the brain icon beside the model picker lists the levels that the selected model accepts, such as Off, Low or High. Default sends no setting, so the provider's own default applies. The choice is saved per model, and the icon is hidden when the model leaves no choice. If a provider refuses the level, the message is sent again with the default and the chat says so.
    - **Choosing a model**: UpChat does not pick an OpenRouter model for you. If the selected model is no longer in the list, or none is selected, choose one in the picker before sending.
 4. **For Local Models**: Ensure your local server is running (usually `http://localhost:11434` for Ollama or `http://localhost:1234` for LMStudio).
 
@@ -140,7 +162,7 @@ Tacit works out of the box once you add an API key:
 
 Open **Settings → History encryption** to enable local history encryption. A gray ring fills clockwise in cyan as initial history is verified. The shield appears after verification and removal of the application's older plaintext history values.
 
-Migration runs in short background jobs while Chrome remains open, including when the sidebar is closed. It resumes after interruption. If activation was interrupted before the write switch, reopen Settings and enable it again. An error retains unverified source data and appears in settings, where migration can be resumed. New history writes use the encrypted repository after activation; changing models or refreshing their catalog does not re-encrypt unchanged history.
+Migration runs in short background jobs while the browser remains open, including when the sidebar is closed. It resumes after interruption. If activation was interrupted before the write switch, reopen Settings and enable it again. An error retains unverified source data and appears in settings, where migration can be resumed. New history writes use the encrypted repository after activation; changing models or refreshing their catalog does not re-encrypt unchanged history.
 
 The automatic mode uses a per-installation key stored in the same browser profile. It does not protect against someone who obtains that profile. The shield covers current conversation history, including attachments, but excludes drafts and saved instructions. Removing old application values does not guarantee physical erasure from disk pages, system backups, or browser-profile copies. Some initial history remains plaintext until finalization completes.
 

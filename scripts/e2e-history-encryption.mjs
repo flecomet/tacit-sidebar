@@ -1,6 +1,6 @@
 // Drives the built extension (dist/) in real Chromium: migration, interaction during migration,
 // service worker restart, restore after reload, and a scan of IndexedDB for leftover plaintext.
-// Usage: npm run build && node scripts/e2e-history-encryption.mjs [--sessions=30] [--keep-open]
+// Usage: npm run build && node scripts/e2e-history-encryption.mjs [--sessions=30] [--keep-open] [--restore-profile]
 import { chromium } from '@playwright/test';
 import http from 'node:http';
 import { execSync } from 'node:child_process';
@@ -34,6 +34,13 @@ function extensionCpuSeconds(profileDir) {
     peakExtensionRssKiB = Math.max(peakExtensionRssKiB, rssKiB);
     return [...processCpu.values()].reduce((sum, value) => sum + value, 0);
 }
+// Checked on every frame and timed from the document's navigation start; locator waits back off to 500 ms between checks.
+const panelTimes = (page, texts) => page.waitForFunction(texts => {
+    const body = document.body?.textContent || '';
+    if (!texts.every(text => body.includes(text))) return false;
+    window.__shownAt ??= performance.now();
+    return body.includes('Loading encrypted history') ? false : { shownMs: window.__shownAt, readyMs: performance.now() };
+}, texts, { polling: 'raf', timeout: 60000 }).then(handle => handle.jsonValue());
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`); };
 
 // OpenAI-compatible stub for the local provider.
@@ -104,19 +111,37 @@ try {
         globalThis.chrome?.runtime?.onMessage?.addListener(message => {
             if (message.type === 'history.status.changed' && message.status?.enabled) window.__historyActivated = true;
         });
-        new PerformanceObserver(list => list.getEntries().forEach(entry => (window.__historyActivated ? window.__longTasks : window.__preparationTasks).push(entry.duration))).observe({ entryTypes: ['longtask'] });
+        new PerformanceObserver(list => list.getEntries().forEach(entry => window.__historyActivated ? window.__longTasks.push(entry.duration) : window.__preparationTasks.push({ start: entry.startTime, duration: entry.duration }))).observe({ entryTypes: ['longtask'] });
     });
-    await page.goto(panelUrl);
-    await page.getByLabel('Settings').waitFor();
-    check('no encryption indicator before opt-in', await page.getByRole('progressbar').count() === 0);
-
     let trace;
+    let traceStopped = null;
+    // Started before navigation so that hydration of the settings blob is recorded too.
     if (args.trace) {
         trace = await context.newCDPSession(page);
-        await trace.send('Tracing.start', { categories: 'devtools.timeline,v8,disabled-by-default-v8.gc', transferMode: 'ReturnAsStream' });
+        await trace.send('Tracing.start', { categories: 'devtools.timeline,v8,v8.execute,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.stack,disabled-by-default-v8.cpu_profiler,disabled-by-default-v8.gc', transferMode: 'ReturnAsStream' });
     }
+    const stopTrace = () => traceStopped ||= (async () => {
+        const done = new Promise(resolve => trace.once('Tracing.tracingComplete', resolve));
+        await trace.send('Tracing.end');
+        const { stream } = await done;
+        let text = '';
+        while (true) {
+            const chunk = await trace.send('IO.read', { handle: stream });
+            text += chunk.data;
+            if (chunk.eof) break;
+        }
+        await trace.send('IO.close', { handle: stream });
+        await writeFile(args.trace, text);
+    })();
+    if (trace && args['trace-seconds']) setTimeout(stopTrace, Number(args['trace-seconds']) * 1000);
+    await page.goto(panelUrl);
+    const plainLoad = await panelTimes(page, [`${MARKER} message 0-11`]);
+    const plainLoadTasks = await page.evaluate(() => window.__preparationTasks.map(task => task.duration));
+    console.log(`  panel load, history in the settings blob: ${Math.round(plainLoad.shownMs)} ms to show the current conversation, max panel task ${Math.max(0, ...plainLoadTasks).toFixed(0)} ms, count ${plainLoadTasks.length}`);
+    check('no encryption indicator before opt-in', await page.getByRole('progressbar').count() === 0);
 
     // Opt in.
+    const optInAt = await page.evaluate(() => performance.now());
     const cpuBefore = extensionCpuSeconds(profile);
     const wallBefore = Date.now();
     await page.getByLabel('Settings').click();
@@ -164,19 +189,7 @@ try {
         if (Math.floor(Date.now() / 1000) % 15 === 0) console.log(`  ... ${label} (service workers: ${context.serviceWorkers().length})`);
         await page.waitForTimeout(1000);
     }
-    if (trace) {
-        const done = new Promise(resolve => trace.once('Tracing.tracingComplete', resolve));
-        await trace.send('Tracing.end');
-        const { stream } = await done;
-        let text = '';
-        while (true) {
-            const chunk = await trace.send('IO.read', { handle: stream });
-            text += chunk.data;
-            if (chunk.eof) break;
-        }
-        await trace.send('IO.close', { handle: stream });
-        await writeFile(args.trace, text);
-    }
+    if (trace) await stopTrace();
     const wallSeconds = (Date.now() - wallBefore) / 1000;
     const cpuSeconds = extensionCpuSeconds(profile) - cpuBefore;
     check('extension CPU stays low during migration', cpuSeconds / wallSeconds < 0.25, `${(cpuSeconds / wallSeconds * 100).toFixed(1)}% of one core over ${wallSeconds.toFixed(0)} s (includes polling by this script)`);
@@ -198,7 +211,9 @@ try {
 
     const longTasks = await page.evaluate(() => window.__longTasks || []);
     const preparationTasks = await page.evaluate(() => window.__preparationTasks || []);
-    console.log(`  initial legacy preparation: max panel task ${Math.max(0, ...preparationTasks).toFixed(0)} ms, count ${preparationTasks.length}`);
+    const preparationDurations = preparationTasks.map(task => task.duration);
+    console.log(`  initial legacy preparation: max panel task ${Math.max(0, ...preparationDurations).toFixed(0)} ms, count ${preparationDurations.length}`);
+    if (args['task-log']) await writeFile(args['task-log'], JSON.stringify({ optInAt, preparationTasks }, null, 1));
     check('panel long tasks stay under 50 ms after activation', longTasks.every(duration => duration <= 50), `max ${Math.max(0, ...longTasks).toFixed(0)} ms, count ${longTasks.length}`);
 
     // Settings blob and IndexedDB must hold no plaintext.
@@ -240,10 +255,57 @@ try {
         page = await context.newPage();
         await page.setViewportSize({ width: 360, height: 800 });
         await page.goto(panelUrl);
-    } else await page.reload();
-    await page.getByLabel('Settings').waitFor();
-    await page.getByText('hello during migration').waitFor({ timeout: 15000 });
+    }
+    if (!args['restart-browser']) await page.reload();
+    const encryptedLoad = await panelTimes(page, ['hello during migration', `${MARKER} message 0-11`]);
+    await page.waitForTimeout(2000);
+    const encryptedLoadTasks = await page.evaluate(() => [...window.__preparationTasks.map(task => task.duration), ...window.__longTasks]);
+    console.log(`  panel load, encrypted history: ${Math.round(encryptedLoad.shownMs)} ms to show the current conversation, ${Math.round(encryptedLoad.readyMs)} ms until the whole history is loaded, max panel task in the first 2 s after ${Math.max(0, ...encryptedLoadTasks).toFixed(0)} ms, count ${encryptedLoadTasks.length}`);
     check('reload restores the message sent during migration', true);
+
+    if (args['restore-profile']) {
+        // Splits the encrypted restore into its steps by repeating each one on the stored records.
+        const profileResult = await page.evaluate(async () => {
+            const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+            const db = await req(indexedDB.open('tacit-history'));
+            const stores = ['manifests', 'messages', 'attachments'];
+            const ids = await req(db.transaction('conversations').objectStore('conversations').getAllKeys());
+            let start = performance.now();
+            for (const id of ids) {
+                const tx = db.transaction([...stores, 'conversations', 'staged', 'tombstones'], 'readonly');
+                await req(tx.objectStore('tombstones').get(id));
+                await req(tx.objectStore('conversations').get(id));
+                for (const store of stores) await req(tx.objectStore(store).index('conversationId').getAll(id));
+                await req(tx.objectStore('staged').index('conversationId').getAll(id));
+            }
+            const perConversationReadsMs = performance.now() - start;
+            start = performance.now();
+            const bulkTx = db.transaction(stores, 'readonly');
+            const records = [];
+            for (const store of stores) {
+                for (const row of await req(bulkTx.objectStore(store).getAll())) records.push({ ...row, kind: store === 'manifests' ? 'manifest' : store });
+            }
+            const bulkReadsMs = performance.now() - start;
+            start = performance.now();
+            for (let i = 0; i < records.length; i++) await req(db.transaction('meta').objectStore('meta').get('meta:installation-key'));
+            const keyReadsMs = performance.now() - start;
+            const key = await req(db.transaction('meta').objectStore('meta').get('meta:installation-key'));
+            const nul = String.fromCharCode(0);
+            const decrypt = row => crypto.subtle.decrypt({
+                name: 'AES-GCM', iv: row.record.iv, tagLength: 128,
+                additionalData: new TextEncoder().encode(JSON.stringify(['tacit-history', 1, row.conversationId + nul + row.kind + nul + row.id, row.revision, row.chunkIndex])),
+            }, key, row.record.ciphertext);
+            start = performance.now();
+            for (const row of records) await decrypt(row);
+            const sequentialDecryptMs = performance.now() - start;
+            start = performance.now();
+            for (let i = 0; i < records.length; i += 256) await Promise.all(records.slice(i, i + 256).map(decrypt));
+            const concurrentDecryptMs = performance.now() - start;
+            db.close();
+            return { conversations: ids.length, records: records.length, perConversationReadsMs, bulkReadsMs, keyReadsMs, sequentialDecryptMs, concurrentDecryptMs };
+        });
+        console.log('  restore profile: ' + Object.entries(profileResult).map(([name, value]) => name + ' ' + Math.round(value)).join(', '));
+    }
     await page.locator('button:has(svg.lucide-menu)').click();
     const titles = await page.getByText(`${MARKER} chat`).count();
     check('history sidebar lists every conversation after reload', titles >= SESSIONS, `${titles}/${SESSIONS}`);

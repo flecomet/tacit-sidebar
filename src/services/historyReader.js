@@ -4,6 +4,8 @@ import { joinHistoryValue, restoreMessage } from './historySerialization';
 export const storeOf = kind => (kind === 'manifest' ? 'manifests' : kind);
 
 // The conversation and record kind are authenticated so a record cannot be moved between conversations.
+const RESTORE_BATCH = 100;
+
 export const authId = ({ conversationId, kind, recordId }) => `${conversationId}\u0000${kind}\u0000${recordId}`;
 
 // Read-only decoding shared by the background owner and the panel, which restores history directly from IndexedDB.
@@ -28,8 +30,12 @@ export function createHistoryReader({ repository, getKey }) {
     }
 
     async function decodeConversation(id) {
-        const snapshot = await repository.getConversationSnapshot(id);
+        return decodeSnapshot(await repository.getConversationSnapshot(id));
+    }
+
+    async function decodeSnapshot(snapshot) {
         if (!snapshot) return null;
+        const { id } = snapshot;
         const groups = { manifest: new Map(), messages: new Map(), attachments: new Map() };
         const add = (kind, recordId, part) => {
             if (!groups[kind].has(recordId)) groups[kind].set(recordId, new Map());
@@ -38,9 +44,11 @@ export function createHistoryReader({ repository, getKey }) {
         for (const unit of snapshot.staged) add(unit.kind, unit.recordId, unit);
         // Saved records replace staged ones, and a saved manifest replaces every staged manifest chunk.
         if (snapshot.manifestChunks.length) groups.manifest.delete('manifest');
-        for (const [kind, records] of [['manifest', snapshot.manifestChunks], ['messages', snapshot.messages], ['attachments', snapshot.attachments]]) {
-            for (const item of records) add(kind, item.id, { chunkIndex: item.chunkIndex, bytes: await open(id, kind, item) });
-        }
+        // Decryption runs off the main thread, so the records of a conversation are decrypted together.
+        const saved = [['manifest', snapshot.manifestChunks], ['messages', snapshot.messages], ['attachments', snapshot.attachments]]
+            .flatMap(([kind, records]) => records.map(item => ({ kind, item })));
+        const decrypted = await Promise.all(saved.map(({ kind, item }) => open(id, kind, item)));
+        saved.forEach(({ kind, item }, index) => add(kind, item.id, { chunkIndex: item.chunkIndex, bytes: decrypted[index] }));
         if (!groups.manifest.has('manifest')) return null;
         const { messageIds, ...metadata } = joinHistoryValue([...groups.manifest.get('manifest').values()]);
         const attachments = new Map([...groups.attachments].map(([key, parts]) => [key, joinHistoryValue([...parts.values()])]));
@@ -72,12 +80,14 @@ export function createHistoryReader({ repository, getKey }) {
     }
 
     async function restore() {
-        const sessions = [];
-        for (const id of await listConversationIds()) {
-            const session = await decodeConversation(id);
-            if (session) sessions.push(session);
+        const ids = await listConversationIds();
+        const decoded = new Map();
+        for (let start = 0; start < ids.length; start += RESTORE_BATCH) {
+            const snapshots = await repository.getConversationSnapshots(ids.slice(start, start + RESTORE_BATCH));
+            const sessions = await Promise.all(snapshots.map(decodeSnapshot));
+            sessions.forEach(session => session && decoded.set(session.id, session));
         }
-        return sessions;
+        return ids.filter(id => decoded.has(id)).map(id => decoded.get(id));
     }
 
     return { loadManifest, decodeConversation, verifyConversation, listConversationIds, restore };

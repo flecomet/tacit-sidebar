@@ -51,7 +51,7 @@ export const findCatalogEntry = (catalog, provider, id) => {
     return null;
 };
 
-/** Provider data wins; the catalog fills pricing, modalities and release date where missing. */
+/** Provider data wins; the catalog fills pricing, modalities, context size, reasoning levels and release date where missing. */
 export const enrichFromCatalog = (models, provider, catalog) => {
     if (!catalog) return models;
     return models.map(m => {
@@ -62,6 +62,8 @@ export const enrichFromCatalog = (models, provider, catalog) => {
             pricing: m.pricing ?? entry.pricing,
             architecture: m.architecture ?? entry.architecture,
             created: m.created || entry.created,
+            contextLength: m.contextLength ?? entry.context_length,
+            reasoning: m.reasoning ?? entry.reasoning,
         };
     });
 };

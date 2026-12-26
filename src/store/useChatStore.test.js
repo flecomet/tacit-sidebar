@@ -130,7 +130,6 @@ describe('useChatStore', () => {
         expect(migrate(structuredClone(v2), 2)).toEqual({
             ...v2,
             modelSort: { key: 'default', dir: 'asc' },
-            favoritesFirst: false,
         });
     });
 
@@ -161,7 +160,7 @@ describe('useChatStore', () => {
         };
         const result = migrate({ ...persisted }, 3);
         expect(result).not.toHaveProperty('includeFreeModels');
-        const rest = { ...persisted, modelSort: { key: 'default', dir: 'asc' }, favoritesFirst: false };
+        const rest = { ...persisted, modelSort: { key: 'default', dir: 'asc' } };
         delete rest.includeFreeModels;
         expect(result).toEqual(rest);
     });

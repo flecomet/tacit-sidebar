@@ -6,6 +6,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
+        "build:firefox": "vite build --mode firefox",
         "preview": "vite preview",
         "test": "vitest run",
         "coverage": "vitest run --coverage",
@@ -14,7 +15,8 @@
         "postinstall": "npm run copy-worker",
         "test:e2e": "vite build && playwright test --project=offline",
         "test:e2e:live": "vite build && playwright test --project=live",
-        "test:e2e:encryption": "vite build && node scripts/e2e-history-encryption.mjs"
+        "test:e2e:encryption": "vite build && node scripts/e2e-history-encryption.mjs",
+        "test:e2e:firefox": "vite build --mode firefox && node scripts/e2e-firefox.mjs"
     },
     "dependencies": {
         "lucide-react": "^1.88.0",

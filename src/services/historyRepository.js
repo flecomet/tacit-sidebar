@@ -169,6 +169,27 @@ export async function openHistoryDatabase({ name = 'tacit-history', indexedDB = 
             };
         }),
 
+        // One transaction serves a whole batch, instead of one transaction per conversation.
+        getConversationSnapshots: ids => run(['conversations', 'manifests', 'messages', 'attachments', 'staged', 'tombstones'], 'readonly', tx => Promise.all(ids.map(async id => {
+            const [tombstone, row, manifestChunks, messages, attachments, staged] = await Promise.all([
+                request(tx.objectStore('tombstones').get(id)),
+                request(tx.objectStore('conversations').get(id)),
+                readAll(tx, 'manifests', id),
+                readAll(tx, 'messages', id),
+                readAll(tx, 'attachments', id),
+                request(tx.objectStore('staged').index('conversationId').getAll(id)),
+            ]);
+            if (tombstone) return null;
+            return {
+                id,
+                revision: row?.revision || 0,
+                manifestChunks: row ? manifestChunks.sort((a, b) => a.chunkIndex - b.chunkIndex) : [],
+                messages: row ? messages : [],
+                attachments: row ? attachments : [],
+                staged,
+            };
+        }))),
+
         // Head and key reads keep per-message work independent of the conversation size.
         getConversationHead: id => run(['conversations', 'manifests'], 'readonly', async tx => {
             const row = await request(tx.objectStore('conversations').get(id));

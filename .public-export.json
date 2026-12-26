@@ -19,11 +19,11 @@
     },
     ".gitignore": {
       "mode": "100644",
-      "oid": "03a64caa1960e372882ac4fe3f6dd6bf6436e582"
+      "oid": "db2080f5f14e90757d436ccddb50cd1788606d06"
     },
     "CHANGELOG.md": {
       "mode": "100644",
-      "oid": "95bca3dbe3b9870046ce3e9a99a8aa3ff4347334"
+      "oid": "33dd812be8239831280a0f89d2c288a3c8002c6a"
     },
     "LICENSE": {
       "mode": "100644",
@@ -31,7 +31,7 @@
     },
     "README.md": {
       "mode": "100644",
-      "oid": "989a98481feb6fbac1d1bbd3ed99eb7a8bea67d0"
+      "oid": "5d4bde45869aa90f75dd4f5d4c654f25dbd4ad1b"
     },
     "assets/screenshots/model_selection.png": {
       "mode": "100644",
@@ -51,11 +51,11 @@
     },
     "docs/history-encryption-verification.md": {
       "mode": "100644",
-      "oid": "0eee8f377876cacebdf60bec730b146ef4401d0f"
+      "oid": "c956d7d9a69738584470d0955233b66214a3c5ce"
     },
     "docs/public-export.md": {
       "mode": "100644",
-      "oid": "41e3bba4fdea00c2bc39a1a41f2a710171ebbaf5"
+      "oid": "ce12ac282ab1490d11adde1c7cd0ac00acfecb28"
     },
     "e2e/fixtures/logo.png": {
       "mode": "100644",
@@ -71,15 +71,19 @@
     },
     "e2e/live.spec.mjs": {
       "mode": "100644",
-      "oid": "a3e0a61af1d61a437c24a97349ba7abaff5077e9"
+      "oid": "36a01bdcef70b6b4c7197b4e8b8948de789a6ae6"
     },
     "e2e/offline.spec.mjs": {
       "mode": "100644",
-      "oid": "bcc7b5a82627e391b0c6ded76fdf19dc8033f4e8"
+      "oid": "d93b4985f837625bd13e57cb18c8fbcaf8505ce8"
     },
     "e2e/support/extension.mjs": {
       "mode": "100644",
       "oid": "0339143e6ee73c53dd22c7599e9ff56e7c68a347"
+    },
+    "e2e/support/marionette.mjs": {
+      "mode": "100644",
+      "oid": "843241e272cac32c17e487c82e94587aa0f6b022"
     },
     "e2e/support/mockProviders.mjs": {
       "mode": "100644",
@@ -91,7 +95,7 @@
     },
     "package.json": {
       "mode": "100644",
-      "oid": "7acb0f6333ca6f063eb0d59a18cf1236a63c2769"
+      "oid": "8a143825ddc45acace11d53291c672e47e481c9a"
     },
     "playwright.config.mjs": {
       "mode": "100644",
@@ -123,23 +127,35 @@
     },
     "scripts/build-extension.sh": {
       "mode": "100755",
-      "oid": "c6ed2876d64b0a43e6efe6c9f0c87592ebd22cdf"
+      "oid": "f4920d61b210d4d07d6a9013ce5e96a666d06807"
     },
     "scripts/check-models.mjs": {
       "mode": "100644",
       "oid": "fa4f4bbc29fca4ba5ff0694755a45259eba573f5"
     },
+    "scripts/e2e-firefox.mjs": {
+      "mode": "100644",
+      "oid": "21e7657515e23d974c7044b6e49ee67d53b358b1"
+    },
     "scripts/e2e-history-encryption.mjs": {
       "mode": "100644",
-      "oid": "31c6c55c053593a982fd63ef33f83959b7a38045"
+      "oid": "a96b85e038ed0c592ec9df0f8375bf39e58506cc"
+    },
+    "scripts/firefox-manifest.mjs": {
+      "mode": "100644",
+      "oid": "89162221598418a8975063e5b2bde554d79ba1a1"
+    },
+    "scripts/firefox-manifest.test.js": {
+      "mode": "100644",
+      "oid": "e3f8a84c43e740b3221539447557ba66b878716f"
     },
     "scripts/publish-public.mjs": {
       "mode": "100644",
-      "oid": "eba4e724ec423ec2d23a8a4af4b2d1cca64bb4b0"
+      "oid": "753be5c9d43e96974fd2f6efe6ae6829a3412a5b"
     },
     "scripts/publish-public.test.js": {
       "mode": "100644",
-      "oid": "c86bcd7849afb03fae273cc9b931863d9d2c4302"
+      "oid": "80909d8e884b1281fafc645ea71f7a4378313dca"
     },
     "src/background/historyService.js": {
       "mode": "100644",
@@ -151,11 +167,11 @@
     },
     "src/background/index.js": {
       "mode": "100644",
-      "oid": "8aa7483299f1e79c640b80184c35b2f3a9596489"
+      "oid": "d1fe2fffa143b57fe6fd6a6bb425f768cb57a050"
     },
     "src/background/index.test.js": {
       "mode": "100644",
-      "oid": "5b616bb07dd91be3ec5af483a15a29cba69e817d"
+      "oid": "d9b11b4be6a05ed539f95900c9bdc7bb48ec494f"
     },
     "src/components/ApiKeysSettings.jsx": {
       "mode": "100644",
@@ -167,7 +183,7 @@
     },
     "src/components/ChatInput.jsx": {
       "mode": "100644",
-      "oid": "dee9359c40cf34033a393fd09253b1d47aa0a16b"
+      "oid": "46acfec574d5b2cccf3659ab7a373b14aa7c1aa4"
     },
     "src/components/ChatInput.prompts.test.jsx": {
       "mode": "100644",
@@ -175,7 +191,7 @@
     },
     "src/components/ChatInput.search.test.jsx": {
       "mode": "100644",
-      "oid": "b837481637454f3fd521ababc35e873371bf87ea"
+      "oid": "1be79fe38cef8908d1a332aa33ea42e701349126"
     },
     "src/components/ChatInput.test.jsx": {
       "mode": "100644",
@@ -211,15 +227,15 @@
     },
     "src/components/HistoryEncryptionSettings.jsx": {
       "mode": "100644",
-      "oid": "27eb8d83f1205fb5484d478b2f0d89270f86b212"
+      "oid": "0c6c0889d41f4c043ce94cceb35a713680d6e4d9"
     },
     "src/components/HistoryEncryptionSettings.test.jsx": {
       "mode": "100644",
-      "oid": "99fe2dbaa5b24597053a7b32f591aba4025091e7"
+      "oid": "af0ec0166d08bcaab127ea15fb75b49283be4f46"
     },
     "src/components/HistorySidebar.jsx": {
       "mode": "100644",
-      "oid": "b6ecfe87ef62841e97d239e746b9da9324befc83"
+      "oid": "d4971217dd91591b996f422a63052f0f9e1ef778"
     },
     "src/components/HistorySidebar.test.jsx": {
       "mode": "100644",
@@ -227,11 +243,11 @@
     },
     "src/components/MessageList.jsx": {
       "mode": "100644",
-      "oid": "23eac30db5780d01ce55da77e6688a378138d1e9"
+      "oid": "2087c851770adb087288caaf16d2b33f03fa65a0"
     },
     "src/components/MessageList.test.jsx": {
       "mode": "100644",
-      "oid": "4be9ab7d5be6b1e8b242a1744e7d62c36e939eb5"
+      "oid": "9e7dc7f0f79442b3b6aed3c6f4899f228fb8a712"
     },
     "src/components/MessageList_Copy.test.jsx": {
       "mode": "100644",
@@ -239,11 +255,23 @@
     },
     "src/components/ModelPicker.jsx": {
       "mode": "100644",
-      "oid": "da67684ab56a0a57dd71bda7a7c2e4a0fc233b9a"
+      "oid": "d9d68498d7aaa969a63909070be13e80b0363202"
     },
     "src/components/ModelPicker.test.jsx": {
       "mode": "100644",
-      "oid": "808c2a5e15bbd548134414db1f0a643c60ecf679"
+      "oid": "7c9a291764d2a891429d353cbcdf68abc3c5183f"
+    },
+    "src/components/RangeSlider.jsx": {
+      "mode": "100644",
+      "oid": "7dfcf7da73c5f44c87552aeb5aa96236a70dea2d"
+    },
+    "src/components/ReasoningSelect.jsx": {
+      "mode": "100644",
+      "oid": "0af0f64db008ff632c40bb8e5aa76cef8d02a3bb"
+    },
+    "src/components/ReasoningSelect.test.jsx": {
+      "mode": "100644",
+      "oid": "320c07d039fd5de74931e5aa646770e9817b433a"
     },
     "src/content/index.js": {
       "mode": "100644",
@@ -267,7 +295,7 @@
     },
     "src/index.css": {
       "mode": "100644",
-      "oid": "42ea1927806d1678e1637d35f5972e23831791b4"
+      "oid": "0e0bf1d67367e07854db1a7ac9b89ad220215490"
     },
     "src/services/__fixtures__/anthropic-models.json": {
       "mode": "100644",
@@ -287,7 +315,7 @@
     },
     "src/services/chatService.js": {
       "mode": "100644",
-      "oid": "24b65faba1cb77726682fe0d9fbe5c94340f8cb7"
+      "oid": "e135060da7a4cb6196fdacf2b4c6b1009064a7a3"
     },
     "src/services/chatService.test.js": {
       "mode": "100644",
@@ -295,7 +323,7 @@
     },
     "src/services/chatService_google.test.js": {
       "mode": "100644",
-      "oid": "b22baacfe4d77f0450dcdc677f56988d13f127e9"
+      "oid": "60034cbe156bb1c9508e6a9dbdcc2f8aa444967d"
     },
     "src/services/chatService_lmstudio.test.js": {
       "mode": "100644",
@@ -313,13 +341,25 @@
       "mode": "100644",
       "oid": "c9bf24c7c948a3da62bb93f483e92555fcad9648"
     },
+    "src/services/chatService_reasoning.test.js": {
+      "mode": "100644",
+      "oid": "6a90f043c3a17e7e82ee3d7af0e63b850db05712"
+    },
+    "src/services/generatedImages.js": {
+      "mode": "100644",
+      "oid": "422190ddc7a0facfa0ee9d6212d71eefdc578834"
+    },
+    "src/services/generatedImages.test.js": {
+      "mode": "100644",
+      "oid": "890f671b5fa9a2ce41139b42ee8375e9f91ce1f6"
+    },
     "src/services/historyClient.js": {
       "mode": "100644",
-      "oid": "ba38ca1690ebbf7aa822048b28fd84f6873e091d"
+      "oid": "0cb346638e8d1f5af6e5108fcefd44fd63733579"
     },
     "src/services/historyClient.test.js": {
       "mode": "100644",
-      "oid": "da8759dd236901d18fcfdd900a82c2ff4b7fe4a1"
+      "oid": "f46dffee4517cdf9fd72777c9a9f01f76517e1ec"
     },
     "src/services/historyCrypto.js": {
       "mode": "100644",
@@ -343,15 +383,15 @@
     },
     "src/services/historyReader.js": {
       "mode": "100644",
-      "oid": "4bace9aab7eaee21d8697d4629f0cf9a8260664e"
+      "oid": "e5d20c3ea6c2074300c5d1febe6f7eb2bf70da0d"
     },
     "src/services/historyReader.test.js": {
       "mode": "100644",
-      "oid": "5fed70a4066bc90f4c707349d5538ab5d3781fc9"
+      "oid": "461b60d933cdcad3f52a0b15b279d4b7bd4de7f0"
     },
     "src/services/historyRepository.js": {
       "mode": "100644",
-      "oid": "5cef9dac1d9eac27059f473b7ca570348aa2e6c2"
+      "oid": "9f9b2bb67efb452b91100da84b1e811a5f433a14"
     },
     "src/services/historyRepository.test.js": {
       "mode": "100644",
@@ -383,11 +423,11 @@
     },
     "src/services/manualToolAdapter.js": {
       "mode": "100644",
-      "oid": "d099bb773ddc852c74b780b48b6bb8dd1ee77c49"
+      "oid": "9a3de586d6fa925275e7658cea49be7b74a60818"
     },
     "src/services/modelCatalog.js": {
       "mode": "100644",
-      "oid": "fabf5d3c1fb9f6b1bd8c1e32bad3e648b02e7343"
+      "oid": "d6783feff41ade39576ef03d372ad9f253a7d7e3"
     },
     "src/services/modelCatalog.test.js": {
       "mode": "100644",
@@ -395,11 +435,11 @@
     },
     "src/services/modelFilters.js": {
       "mode": "100644",
-      "oid": "c0a76a8d5f377373b76c2c0d9574a51006812c5a"
+      "oid": "3530d01b28a2f4e302786e5ed4826bf3c1e92091"
     },
     "src/services/modelFilters.test.js": {
       "mode": "100644",
-      "oid": "f107fc34895e1ac88436983525c9720a9734acf2"
+      "oid": "dbd2bf2b7b29c5b999ef8935af0512e728029e00"
     },
     "src/services/modelService.js": {
       "mode": "100644",
@@ -419,11 +459,19 @@
     },
     "src/services/priceCatalog.js": {
       "mode": "100644",
-      "oid": "f0243b5874df6623676349c013f33cba460877fd"
+      "oid": "acc0bdde45960500b1c43e181d6be6ea49ee8b95"
     },
     "src/services/priceCatalog.test.js": {
       "mode": "100644",
       "oid": "6f3ac2622c70124ab3ebbfc48cdc19d35246cfba"
+    },
+    "src/services/reasoning.js": {
+      "mode": "100644",
+      "oid": "137afceba8e29b9319f9b0020d441bb00bc81415"
+    },
+    "src/services/reasoning.test.js": {
+      "mode": "100644",
+      "oid": "4c9c172eff59d3d02a02c618e8d461c90f9adfe8"
     },
     "src/services/searchIntent.js": {
       "mode": "100644",
@@ -431,11 +479,11 @@
     },
     "src/services/usage.js": {
       "mode": "100644",
-      "oid": "6cf8c2473d8a074c98d699d678728b02e4626213"
+      "oid": "741b07bb6e13e4d8fe948549d96978652023205a"
     },
     "src/services/usage.test.js": {
       "mode": "100644",
-      "oid": "e5a1ac219057890baeafa40fcbb8350b4a3dffc5"
+      "oid": "5c65f1d93f6c599fafd8cf84f2387da8a782bcb7"
     },
     "src/services/webSearchService.js": {
       "mode": "100644",
@@ -447,19 +495,23 @@
     },
     "src/sidepanel/App.history.test.jsx": {
       "mode": "100644",
-      "oid": "382328ae5e403d29dc3464f2f6cbcb4a8c41362c"
+      "oid": "3dc842b4c8e27240b1ee90952cfe52d7bfb6b74e"
     },
     "src/sidepanel/App.jsx": {
       "mode": "100644",
-      "oid": "9bb9bc98185962d5cc0f14b08e60f998d90648f4"
+      "oid": "bc7b2d7fa441f6b7b5db55eaebc331e1ce24bcf7"
+    },
+    "src/sidepanel/App.shortcut.test.jsx": {
+      "mode": "100644",
+      "oid": "b89679f935c5400d4a1e3aeb4bd1249363a7a989"
     },
     "src/sidepanel/App.test.jsx": {
       "mode": "100644",
-      "oid": "f0a8f9836ef5b29d92b1cb7a7aa4ef45d4323054"
+      "oid": "6ecf279d53e50235ddc3e4d47e8a92e07da5b64e"
     },
     "src/sidepanel/App_WebSearch.test.jsx": {
       "mode": "100644",
-      "oid": "713669c86a715b8528178b9c85c46fc3985658a4"
+      "oid": "4aa834532c4fc46d0f809f2e96ec88c65f405917"
     },
     "src/sidepanel/PluginRefinements.test.jsx": {
       "mode": "100644",
@@ -499,19 +551,23 @@
     },
     "src/store/useChatStore.history.test.js": {
       "mode": "100644",
-      "oid": "862011f5de9549153e8c07f616736ca5bc007bd8"
+      "oid": "798d4a270b67ba85120270af8cc79c993909178d"
     },
     "src/store/useChatStore.js": {
       "mode": "100644",
-      "oid": "2e9a81622b004969d996c50cd014a0fb9d5f702b"
+      "oid": "236443e50b03c04d9e4e210908d03f288aceb0da"
     },
     "src/store/useChatStore.sort.test.js": {
       "mode": "100644",
-      "oid": "b5a9ff35a8e6293e622b7127c96428c294c9fe42"
+      "oid": "50c1e69a3ecc31cff6c67d5d632bddf70b73399b"
+    },
+    "src/store/useChatStore.startup.test.js": {
+      "mode": "100644",
+      "oid": "9f46e4eb4662df58795b89f25a2e60ae0d765b7f"
     },
     "src/store/useChatStore.test.js": {
       "mode": "100644",
-      "oid": "cf568c0ff5c2c923cc4b2ced8167e32e0d9d1f70"
+      "oid": "0029f1bf6dd7c17e12f0b713835fe40ea533d540"
     },
     "src/store/useDraftStore.js": {
       "mode": "100644",
@@ -531,7 +587,7 @@
     },
     "src/test/chat_input.test.jsx": {
       "mode": "100644",
-      "oid": "7f14a76199ad90e83c6312bbb57d3ec4995d831d"
+      "oid": "ef337cad94ea406f2597976ec4ce82a90752aabc"
     },
     "src/test/dependency_integrity.test.jsx": {
       "mode": "100644",
@@ -575,7 +631,7 @@
     },
     "src/test/web_search.test.jsx": {
       "mode": "100644",
-      "oid": "1572816ae534f5029c9d87f9a66beac2a7bd6848"
+      "oid": "5b6f367d907192ed55bc9cb8f5e0d4a30e5d28e3"
     },
     "src/test/web_search_integration.test.jsx": {
       "mode": "100644",
@@ -583,7 +639,7 @@
     },
     "src/test/web_search_local.test.jsx": {
       "mode": "100644",
-      "oid": "2c7102b3c65b18aeccb7d275f6d394f8d3a95d5c"
+      "oid": "04bea2ee8f3ca46689d0699481be4e943d3c131f"
     },
     "src/utils/costColors.js": {
       "mode": "100644",
@@ -611,15 +667,15 @@
     },
     "src/utils/pageScraper.js": {
       "mode": "100644",
-      "oid": "284e85d3073fdb9af908c8adf896d89a6f10f53c"
+      "oid": "e5e2317957a412c96dd68a5c8e4d57c6e5676937"
     },
     "src/utils/pageScraper.test.js": {
       "mode": "100644",
-      "oid": "49464a7a588d3c827dc5b41ebe497d8ae9a6d571"
+      "oid": "998759e68e78b4ad4e017e5fe9a79131014a5660"
     },
     "vite.config.js": {
       "mode": "100644",
-      "oid": "621ed54cd1ea82a695e811c04201cb439a3bc516"
+      "oid": "6a6d52e8e629e5caaa8213c53164ed70124605b7"
     },
     "vitest.config.js": {
       "mode": "100644",

@@ -359,6 +359,38 @@ describe('hydrateHistory', () => {
         expect(state().historyLoaded).toBe(true);
     });
 
+    it('shows the current conversation before the whole history is restored', async () => {
+        const gate = deferred();
+        useChatStore.setState({ ...BASE_STATE, currentSessionId: 'b', historyEnabled: true });
+        getHistoryStatus.mockResolvedValue({ enabled: true });
+        restoreHistorySession.mockResolvedValue(makeSession('b', [msg('current')]));
+        restoreHistory.mockReturnValue(gate.promise);
+        const hydrating = state().hydrateHistory();
+        await vi.waitFor(() => expect(state().messages.map(m => m.content)).toEqual(['current']));
+        expect(restoreHistorySession).toHaveBeenCalledWith('b');
+        expect(state().historyLoaded).toBe(false);
+        expect(state().sessions).toEqual([]);
+        gate.resolve([makeSession('a'), makeSession('b', [msg('current')])]);
+        await hydrating;
+        expect(state().historyLoaded).toBe(true);
+        expect(state().sessions.map(s => s.id)).toEqual(['a', 'b']);
+        expect(sendHistoryCommand).not.toHaveBeenCalled();
+    });
+
+    it('does not replace messages already in the panel with the early copy', async () => {
+        const gate = deferred();
+        const local = makeSession('a', [msg('old'), msg('unsaved')]);
+        useChatStore.setState({ ...BASE_STATE, sessions: [local], messages: local.messages, currentSessionId: 'a' });
+        restoreHistorySession.mockResolvedValue(makeSession('a', [msg('old')]));
+        restoreHistory.mockReturnValue(gate.promise);
+        const hydrating = state().hydrateHistory({ enabled: true });
+        await flush();
+        expect(state().messages.map(m => m.content)).toEqual(['old', 'unsaved']);
+        gate.resolve([makeSession('a', [msg('old')])]);
+        await hydrating;
+        expect(state().messages.map(m => m.content)).toEqual(['old', 'unsaved']);
+    });
+
     it('lets an enabled event supersede an older disabled status response', async () => {
         const gate = deferred();
         getHistoryStatus.mockReturnValue(gate.promise);

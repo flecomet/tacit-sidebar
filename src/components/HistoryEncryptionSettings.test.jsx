@@ -168,3 +168,8 @@ describe('interrupted preparation recovery', () => {
         expect(enable).toHaveBeenCalledOnce();
     });
 });
+
+it('names no particular browser in its limitations', () => {
+    render(<HistoryEncryptionSettings phase="disabled" />);
+    expect(screen.getByText('Keep the browser open during conversion. You can close the panel.')).toBeTruthy();
+});

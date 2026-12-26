@@ -23,7 +23,7 @@ const listed = () => screen.queryAllByTestId('model-option').map(el => el.getAtt
 describe('ModelPicker', () => {
     beforeEach(() => useChatStore.setState({
         model: 'anthropic/claude-sonnet-5.5', availableModels: MODELS, favorites: [],
-        modelSort: { key: 'default', dir: 'asc' }, favoritesFirst: false,
+        modelSort: { key: 'default', dir: 'asc' },
         apiKeys: emptyKeys(), activeKeyId: emptyActive(),
     }));
 
@@ -92,7 +92,7 @@ describe('ModelPicker', () => {
     });
 
     it('keeps favorites first, and filters apply to them', () => {
-        useChatStore.setState({ favorites: ['openai/gpt-6.1-sol', 'google/gemini-3.1-flash-image'], favoritesFirst: true });
+        useChatStore.setState({ favorites: ['openai/gpt-6.1-sol', 'google/gemini-3.1-flash-image'] });
         renderPicker();
         expect(headers()[0]).toBe('Favorites');
         fireEvent.click(screen.getByRole('button', { name: /^Output/ }));
@@ -120,6 +120,14 @@ describe('ModelPicker', () => {
         });
         renderPicker();
         expect(screen.queryByTestId('key-switch')).toBeNull();
+    });
+
+    it('keeps local favorites above the other local models', () => {
+        useChatStore.setState({ model: 'x', favorites: ['b'], availableModels: ['a', 'b'].map(id => ({ id, _category: 'Local' })) });
+        render(<ModelPicker providerMode="local" activeProvider="local" />);
+        fireEvent.focus(screen.getByRole('combobox'));
+        expect(headers()).toEqual(['Favorites', 'Local']);
+        expect(listed()).toEqual(['b', 'a']);
     });
 
     it('keeps a single Local group and no filters in local mode', () => {
@@ -171,16 +179,8 @@ describe('ModelPicker', () => {
         expect(headers()).toEqual(['September 2026', 'August 2026']);
     });
 
-    it('sorts favorites with everything else when Favorites first is off (the default)', () => {
+    it('keeps favorites above the rest, sorted by the active key', () => {
         useChatStore.setState({ favorites: ['openai/gpt-6.1-sol'] });
-        renderPicker();
-        fireEvent.click(sortButton('price'));
-        expect(headers()).toEqual(['Sorted by price']);
-        expect(listed()).toEqual(['google/gemini-3.1-flash-image', 'openai/gpt-6.1-sol', 'openrouter/auto']);
-    });
-
-    it('pins favorites first, sorted by the active key, when Favorites first is on', () => {
-        useChatStore.setState({ favorites: ['openai/gpt-6.1-sol'], favoritesFirst: true });
         renderPicker();
         fireEvent.click(sortButton('price'));
         expect(headers()).toEqual(['Favorites', 'Sorted by price']);
@@ -188,18 +188,11 @@ describe('ModelPicker', () => {
     });
 
     it('narrows pinned favorites with the search text', () => {
-        useChatStore.setState({ favorites: ['openai/gpt-6.1-sol'], favoritesFirst: true });
+        useChatStore.setState({ favorites: ['openai/gpt-6.1-sol'] });
         renderPicker();
         fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Gemini' } });
         expect(headers()).not.toContain('Favorites');
         expect(listed()).toEqual(['google/gemini-3.1-flash-image']);
-    });
-
-    it('toggles Favorites first and stores it', () => {
-        renderPicker();
-        fireEvent.click(screen.getByRole('button', { name: 'Favorites first' }));
-        expect(useChatStore.getState().favoritesFirst).toBe(true);
-        expect(screen.getByRole('button', { name: 'Favorites first' }).getAttribute('aria-pressed')).toBe('true');
     });
 
     it('exposes the sort controls as named, pressed buttons in a labelled group', () => {
@@ -217,18 +210,20 @@ describe('ModelPicker', () => {
         expect(screen.getByRole('button', { name: 'Default order' }).getAttribute('aria-pressed')).toBe('false');
     });
 
-    it('does not offer price sorting for a direct provider', () => {
+    it.each([['with prices', MODELS, true], ['without prices', MODELS.map(({ pricing: _, ...m }) => m), false]])('offers price sorting for a direct provider %s: %#', (_, availableModels, offered) => {
         useChatStore.setState({
+            availableModels,
             apiKeys: { ...emptyKeys(), openai: [{ id: 'k1', label: 'Main', encryptedKey: 'x', baseUrl: '' }] },
             activeKeyId: { ...emptyActive(), openai: 'k1' },
         });
         render(<ModelPicker providerMode="cloud" activeProvider="openai" />);
         fireEvent.focus(screen.getByRole('combobox'));
-        expect(screen.queryByRole('button', { name: /^Sort by price/ })).toBeNull();
+        expect(!!screen.queryByRole('button', { name: /^Sort by price/ })).toBe(offered);
     });
 
-    it('shows the default order for a stored price choice on a direct provider', () => {
+    it('shows the default order for a stored price choice when the provider has no prices', () => {
         useChatStore.setState({
+            availableModels: MODELS.map(({ pricing: _, ...m }) => m),
             modelSort: { key: 'price', dir: 'asc' },
             apiKeys: { ...emptyKeys(), openai: [{ id: 'k1', label: 'Main', encryptedKey: 'x', baseUrl: '' }] },
             activeKeyId: { ...emptyActive(), openai: 'k1' },
@@ -297,7 +292,7 @@ const footer = () => screen.getByTestId('selected-model');
 describe('ModelPicker price filter', () => {
     beforeEach(() => useChatStore.setState({
         model: '', availableModels: PRICED, favorites: [],
-        modelSort: { key: 'default', dir: 'asc' }, favoritesFirst: false,
+        modelSort: { key: 'default', dir: 'asc' },
         apiKeys: emptyKeys(), activeKeyId: emptyActive(),
     }));
 
@@ -334,7 +329,7 @@ describe('ModelPicker price filter', () => {
     });
 
     it('applies the price tier to favorites', () => {
-        useChatStore.setState({ favorites: ['meta/llama:free', 'anthropic/opus'], favoritesFirst: true });
+        useChatStore.setState({ favorites: ['meta/llama:free', 'anthropic/opus'] });
         renderPicker();
         expect(headers()[0]).toBe('Favorites');
         pickTier('Free');
@@ -353,6 +348,24 @@ describe('ModelPicker price filter', () => {
         expect(useChatStore.getState().model).toBe('anthropic/opus');
     });
 
+    it('filters with the two thumbs of a price slider and lifts the limit at the ends', () => {
+        renderPicker();
+        fireEvent.click(screen.getByRole('button', { name: /^Price/ }));
+        const low = screen.getByRole('slider', { name: /^Minimum input price/ });
+        const high = screen.getByRole('slider', { name: /^Maximum input price/ });
+        const stops = Number(high.max);
+        fireEvent.change(low, { target: { value: String(stops) } });
+        expect(listed()).toEqual(['anthropic/opus']);
+        expect(low.getAttribute('aria-valuetext')).toBe('$15');
+        // The upper thumb cannot cross the lower one.
+        fireEvent.change(high, { target: { value: '0' } });
+        expect(listed()).toEqual(['anthropic/opus']);
+        expect(screen.getByText(/without this value hidden/)).toBeDefined();
+        fireEvent.change(low, { target: { value: '0' } });
+        expect(listed()).toHaveLength(PRICED.length);
+        expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    });
+
     it('resets the price tier with Clear', () => {
         renderPicker();
         pickTier('High');
@@ -367,7 +380,13 @@ describe('ModelPicker price filter', () => {
         expect(screen.getByRole('group', { name: 'Price tier' }).className).toMatch(/\bflex-wrap\b/);
     });
 
-    it.each(['openai', 'anthropic', 'google'])('shows no price control for %s', (provider) => {
+    it.each(['openai', 'anthropic', 'google'])('shows the price control for %s only when prices are known', (provider) => {
+        const { unmount } = render(<ModelPicker providerMode="cloud" activeProvider={provider} />);
+        fireEvent.focus(screen.getByRole('combobox'));
+        pickTier('Free');
+        expect(listed()).toEqual(['meta/llama:free']);
+        unmount();
+        useChatStore.setState({ availableModels: PRICED.map(({ pricing: _, ...m }) => m) });
         render(<ModelPicker providerMode="cloud" activeProvider={provider} />);
         fireEvent.focus(screen.getByRole('combobox'));
         expect(screen.queryByRole('button', { name: /^Price/ })).toBeNull();
@@ -446,7 +465,7 @@ describe('ModelPicker catalogue state', () => {
         onOpenSettings = vi.fn();
         useChatStore.setState({
             model: '', availableModels: [], favorites: [],
-            modelSort: { key: 'default', dir: 'asc' }, favoritesFirst: false,
+            modelSort: { key: 'default', dir: 'asc' },
             apiKeys: emptyKeys(), activeKeyId: emptyActive(),
         });
     });
@@ -535,6 +554,61 @@ describe('ModelPicker catalogue state', () => {
         renderState('loading');
         open();
         expect(screen.queryByText(/Not listed/)).toBeNull();
+    });
+
+    describe('local server', () => {
+        const renderLocal = (catalogStatus) => render(
+            <ModelPicker providerMode="local" activeProvider="local" catalogStatus={catalogStatus}
+                onRefreshModels={onRefreshModels} onOpenSettings={onOpenSettings} />);
+
+        it.each(['error', 'ready'])('requests a missing list again each time the picker opens (%s)', (status) => {
+            renderLocal(status);
+            expect(onRefreshModels).not.toHaveBeenCalled();
+            open();
+            expect(onRefreshModels).toHaveBeenCalledTimes(1);
+            fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+            open();
+            expect(onRefreshModels).toHaveBeenCalledTimes(2);
+        });
+
+        it('does not repeat a request in progress', () => {
+            renderLocal('loading');
+            open();
+            expect(onRefreshModels).not.toHaveBeenCalled();
+        });
+
+        it('keeps a loaded list', () => {
+            useChatStore.setState({ model: 'local-a', availableModels: [{ id: 'local-a', _category: 'Local' }] });
+            renderLocal('ready');
+            open();
+            expect(onRefreshModels).not.toHaveBeenCalled();
+        });
+
+        // A new discovery clears a model that the server does not list.
+        it('keeps a model ID typed by hand', () => {
+            useChatStore.setState({ model: 'typed-by-hand' });
+            renderLocal('error');
+            open();
+            expect(onRefreshModels).not.toHaveBeenCalled();
+        });
+
+        it('shows the name of a model selected while the picker was open', () => {
+            renderLocal('ready');
+            open();
+            act(() => { useChatStore.setState({ model: 'local-a', availableModels: [{ id: 'local-a', name: 'Local A', _category: 'Local' }] }); });
+            fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+            expect(screen.getByRole('combobox').value).toBe('Local A');
+        });
+
+        it('names the failure and offers Retry', () => {
+            renderLocal('error');
+            open();
+            expect(screen.getByText('Could not load models from the local server.')).toBeDefined();
+            expect(screen.queryByText('No models found')).toBeNull();
+            onRefreshModels.mockClear();
+            fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+            expect(onRefreshModels).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('keeps the generic wording for other providers', () => {

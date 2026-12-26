@@ -15,6 +15,7 @@ import ApiKeysSettings from '../components/ApiKeysSettings';
 import { getActiveKey } from '../store/apiKeys';
 import { getModalities } from '../services/modelFilters';
 import { normalizeUsage, computeCost } from '../services/usage';
+import { generatedImagesToFiles } from '../services/generatedImages';
 import DocViewerModal from '../components/DocViewerModal';
 import EncryptionStatus from '../components/EncryptionStatus';
 import HistoryEncryptionSettings from '../components/HistoryEncryptionSettings';
@@ -24,6 +25,8 @@ import { subscribeHistoryStatus, subscribeHistoryChanges, resumeHistory, pauseHi
 
 // Fallback when the provider gives no output types for the model.
 const IMAGE_MODEL_NAME = /flux|dall-?e|stable.?diffusion|imagen|midjourney|banana|image/i;
+
+const isMac = () => /Mac/.test(navigator.platform);
 
 export default function App() {
     const {
@@ -49,6 +52,8 @@ export default function App() {
     const [loadingSessionIds, setLoadingSessionIds] = useState([]); // Track loading state per session
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const [attachments, setAttachments] = useState([]);
+    const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+    const messageBoxRef = useRef(null);
     // Count of attachments still being read; sending waits for them so none is left out.
     const [pendingReads, setPendingReads] = useState(0);
     const trackRead = async (read) => {
@@ -92,6 +97,7 @@ export default function App() {
     // Chats cannot be saved safely until encrypted history is read back into memory.
     const historyLoading = useChatStore(state => !state.historyLoaded);
     const historyLoadError = useChatStore(state => state.historyWriteError);
+    const historyEnabled = useChatStore(state => state.historyEnabled);
 
     // Initialize session. Restoring first keeps a placeholder chat from being created beside the saved ones.
     useEffect(() => {
@@ -230,8 +236,9 @@ export default function App() {
             const processed = await trackRead(() => scrapePage());
             setAttachments(prev => [...prev, processed]);
         } catch (err) {
-            if (err.message && err.message.includes('The extensions gallery cannot be scripted')) {
-                alert('Cannot read this page: security restrictions prevent extensions from reading the Chrome Web Store or other internal pages.\n\nPlease try a regular website.');
+            // Chrome reports its store with the first message, Firefox any page closed to extensions with the second.
+            if (/The extensions gallery cannot be scripted|Missing host permission for the tab/.test(err.message)) {
+                alert('Cannot read this page: browsers do not let extensions read built-in pages, extension stores and some protected sites.');
             } else {
                 alert('Error reading page: ' + err.message);
             }
@@ -243,6 +250,21 @@ export default function App() {
         createNewChat();
         setAttachments([]);
     };
+
+    // Listens in the panel only: as a browser-wide command, the keys would hide the bookmarks shortcut of Chrome and Firefox.
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            const [modifier, other] = isMac() ? [e.metaKey, e.ctrlKey] : [e.ctrlKey, e.metaKey];
+            if (!modifier || other || !e.shiftKey || e.altKey || e.key.toLowerCase() !== 'o') return;
+            e.preventDefault();
+            if (showSettings) return;
+            handleNewChat();
+            setIsHistoryOpen(false);
+            messageBoxRef.current?.focus();
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    });
 
     // Drag and Drop Handlers
     const handleDragOver = (e) => {
@@ -378,7 +400,7 @@ export default function App() {
 
     // Discovery only: bypasses the five-minute cache and never resends a message.
     const handleRefreshModels = () => {
-        clearModelCache(activeCloudProvider);
+        clearModelCache(providerMode === 'local' ? 'local' : activeCloudProvider);
         setModelRefreshCount(count => count + 1);
     };
 
@@ -494,11 +516,14 @@ export default function App() {
                 baseUrl: baseUrl,
                 apiKey: apiKey,
                 model: model,
-                messages: requestMessages,
+                // Google takes generated images as parts of its own replies.
+                messages: isLocal || provider === 'google' ? requestMessages
+                    : generatedImagesToFiles(requestMessages, supportsImageInput(activeModelData) !== false),
                 options: {
                     ...options,
                     modelMaxOutputTokens: activeModelData?.maxOutputTokens ?? null, // Caps max_tokens for web search
                     modelOutputModalities: activeModelData?.architecture?.output_modalities ?? null, // Image models need `modalities`
+                    reasoningChoice: { model: activeModelData, level: useChatStore.getState().reasoningLevels[`${provider}/${model}`] },
                     webSearchConfig: activeWebSearchConfig // Pass decrypted config
                 },
                 signal: controller.signal
@@ -563,7 +588,7 @@ export default function App() {
 
         // Send the edited message using fresh messages from the store
         // truncateAtMessage already updated the store, so handleSend appends to the truncated list.
-        await handleSend(newContent);
+        await handleSend(newContent, { webSearch: webSearchEnabled });
     };
 
     return (
@@ -599,7 +624,7 @@ export default function App() {
                         onClick={handleNewChat}
                         disabled={historyLoading}
                         className="p-1.5 hover:bg-white/10 rounded-md text-gray-400 hover:text-white transition-colors"
-                        title="New Chat"
+                        title={`New Chat (${isMac() ? '⇧⌘O' : 'Ctrl+Shift+O'})`}
                     >
                         <Plus size={16} />
                     </button>
@@ -904,7 +929,7 @@ export default function App() {
             {historyLoading && (
                 <div role="status" className="px-4 py-2 text-xs bg-brand-card border-b border-brand-border text-gray-300">
                     {historyLoadError
-                        ? <>Encrypted history could not be loaded: {historyLoadError} <button className="underline text-brand-cyan" onClick={() => useChatStore.getState().hydrateHistory()}>Retry</button></>
+                        ? <>{historyEnabled ? 'Encrypted history' : 'Saved chats'} could not be loaded: {historyLoadError} <button className="underline text-brand-cyan" onClick={() => useChatStore.getState().hydrateHistory()}>Retry</button></>
                         : 'Loading encrypted history…'}
                 </div>
             )}
@@ -954,6 +979,9 @@ export default function App() {
             {/* Input Area */}
             <ChatInput
                 onSend={handleSend}
+                webSearchEnabled={webSearchEnabled}
+                onWebSearchChange={setWebSearchEnabled}
+                messageBoxRef={messageBoxRef}
                 onStop={handleStop}
                 onUpload={handleFileUpload}
                 onReadPage={handleReadPage}

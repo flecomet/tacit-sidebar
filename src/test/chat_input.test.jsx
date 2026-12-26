@@ -25,6 +25,7 @@ vi.mock('../store/useDraftStore', () => ({
 
 describe('ChatInput Component', () => {
     const defaultProps = {
+        onWebSearchChange: vi.fn(),
         onSend: vi.fn(),
         onUpload: vi.fn(),
         onReadPage: vi.fn(),
@@ -73,9 +74,7 @@ describe('ChatInput Component', () => {
 
         // Click to toggle
         fireEvent.click(globeBtn);
-        // We can't easily check state without checking title change or class, 
-        // since state is internal to component. 
-        // But verifying it is NOT disabled is key for this test.
+        expect(defaultProps.onWebSearchChange).toHaveBeenCalledWith(true);
     });
 
     it('should DISABLE web search toggle for free models', () => {

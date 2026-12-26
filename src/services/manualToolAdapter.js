@@ -5,6 +5,20 @@
  * Uses XML format for better compatibility with local models.
  */
 
+// Declared in the request too: LM Studio drops a tool call when the request declares no tool.
+export const WEB_SEARCH_TOOL = {
+    type: 'function',
+    function: {
+        name: 'web-browsing',
+        description: 'Searches the web with a search engine.',
+        parameters: {
+            type: 'object',
+            properties: { query: { type: 'string', description: 'The search query' } },
+            required: ['query']
+        }
+    }
+};
+
 export const manualToolAdapter = {
     /**
      * Injects tool definitions into the system prompt.
@@ -179,6 +193,19 @@ Do not use other formats. Only use the format above.
             }
         }
 
+        return null;
+    },
+
+    // Some servers move the call out of the text, into `message.tool_calls`.
+    parseNativeToolCall(toolCalls) {
+        for (const call of toolCalls || []) {
+            try {
+                const query = JSON.parse(call.function.arguments)?.query;
+                if (typeof query === 'string' && query.trim()) return { tool: call.function.name, args: { query: query.trim() } };
+            } catch {
+                // Arguments are written by the model and may not be valid JSON.
+            }
+        }
         return null;
     },
 

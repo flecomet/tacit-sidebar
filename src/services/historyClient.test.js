@@ -307,6 +307,14 @@ describe('restoreHistory', () => {
         expect(close).toHaveBeenCalledTimes(1);
     });
 
+    it('reads the key once for the whole restore', async () => {
+        const sessions = Array.from({ length: 3 }, (_, index) => ({ id: `s${index}`, title: 'T', model: 'm', updatedAt: index, messages: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }] }));
+        (await migrate(sessions)).close();
+        const transaction = vi.spyOn(IDBDatabase.prototype, 'transaction');
+        expect(await restoreHistory()).toHaveLength(3);
+        expect(transaction.mock.calls.filter(([stores]) => [].concat(stores).includes('meta'))).toHaveLength(1);
+    });
+
     it('returns an empty list for an empty repository without needing a key', async () => {
         await expect(restoreHistory()).resolves.toEqual([]);
     });

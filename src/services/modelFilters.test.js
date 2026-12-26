@@ -1,3 +1,4 @@
+import { filterModels as filterByRange, rangeStops, RANGES } from './modelFilters';
 import { describe, it, expect } from 'vitest';
 import { getModalities, getModelVendor, filterModels, filterOptions, groupByReleaseMonth, formatPrice, getPriceTier, getReferenceCost, sortModels, DEFAULT_SORT } from './modelFilters';
 import { normalizeOpenRouter } from './modelCatalog';
@@ -316,5 +317,27 @@ describe('sortModels', () => {
 
     it('defaults to the default order', () => {
         expect(DEFAULT_SORT).toEqual({ key: 'default', dir: 'asc' });
+    });
+});
+
+describe('range filters', () => {
+    const month = (y, m) => Date.UTC(y, m, 10) / 1000;
+    const list = [
+        { id: 'a', pricing: { prompt: '0.0000001', completion: '0.000001' }, contextLength: 128000, created: month(2026, 0) },
+        { id: 'b', pricing: { prompt: '0.000003', completion: '0.000015' }, contextLength: 1000000, created: month(2026, 5) },
+        { id: 'c', pricing: { prompt: '-1', completion: '-1' }, contextLength: null, created: 0 },
+    ];
+    const ids = (ranges) => filterByRange(list, { ranges }, 'openrouter').map(m => m.id);
+
+    it('lists distinct known values in order', () => {
+        expect(rangeStops(list, 'inputPrice')).toEqual([0.1, 3]);
+        expect(rangeStops(list, 'context')).toEqual([128000, 1000000]);
+        expect(rangeStops(list, 'released').map(RANGES.released.format)).toEqual(['Jan 2026', 'Jun 2026']);
+    });
+
+    it('keeps both limits, and hides unknown values only while a limit is set', () => {
+        expect(ids({})).toEqual(['a', 'b', 'c']);
+        expect(ids({ inputPrice: [0.1, 0.1] })).toEqual(['a']);
+        expect(ids({ inputPrice: [0.1, 3], context: [1000000, 1000000] })).toEqual(['b']);
     });
 });
