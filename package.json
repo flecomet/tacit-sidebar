@@ -20,7 +20,7 @@
         "screenshots:store": "vite build && vite build --mode firefox && node scripts/store-screenshots.mjs"
     },
     "dependencies": {
-        "lucide-react": "^1.88.0",
+        "lucide-react": "^1.96.0",
         "pdfjs-dist": "6.5.438",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
